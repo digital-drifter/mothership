@@ -23,6 +23,8 @@ export async function renderSettings(root: HTMLElement): Promise<void> {
       row.className = "settings-row";
       const box = document.createElement("input");
       box.type = "checkbox";
+      box.className = "toggle";
+      box.setAttribute("role", "switch");
       box.checked = agent.enabled;
       box.addEventListener("change", () => {
         error.hidden = true;
@@ -32,7 +34,9 @@ export async function renderSettings(root: HTMLElement): Promise<void> {
           error.hidden = false;
         });
       });
-      row.append(box, ` ${agent.name}`);
+      const name = document.createElement("span");
+      name.textContent = agent.name;
+      row.append(name, box);
       list.append(row);
     }
   } catch (e) {
