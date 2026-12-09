@@ -2203,7 +2203,7 @@ dependencies = [
 
 [[package]]
 name = "mothership-app"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "mothership-core",
  "msctl",
@@ -2221,7 +2221,7 @@ dependencies = [
 
 [[package]]
 name = "mothership-core"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "libc",
  "msctl",
@@ -2237,7 +2237,7 @@ dependencies = [
 
 [[package]]
 name = "msctl"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "clap",
  "crossterm",
@@ -2251,7 +2251,7 @@ dependencies = [
 
 [[package]]
 name = "msd-protocol"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "libc",
  "serde",
