@@ -1,0 +1,168 @@
+[?1049l[0m]8;;\[?6l[r[?7h[H[2J[3J
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[1;1H[?1l>[?2004l[?1000l[?1002l[?1003l[?1006l[?1004l[2 qtotal 172688
+drwxr-xr-x  926 root   wheel     29632 Jun 24 21:29 [34m.[39;49m[0m
+drwxr-xr-x@  11 root   wheel       352 Jun 24 21:29 [34m..[39;49m[0m
+-rwxr-xr-x    1 root   wheel    171888 Jun 24 21:29 [31mAssetCacheLocatorUtil[39;49m[0m
+-rwxr-xr-x    1 root   wheel    227664 Jun 24 21:29 [31mAssetCacheManagerUtil[39;49m[0m
+-rwxr-xr-x    1 root   wheel    172976 Jun 24 21:29 [31mAssetCacheTetheratorUtil[39;49m[0m
+-rwxr-xr-x   78 root   wheel    118928 Jun 24 21:29 [31mDeRez[39;49m[0m
+-rwxr-xr-x   78 root   wheel    118928 Jun 24 21:29 [31mGetFileInfo[39;49m[0m
+-rwxr-xr-x    1 root   wheel    240768 Jun 24 21:29 [31mIOAccelMemory[39;49m[0m
+-rwxr-xr-x    1 root   wheel    261680 Jun 24 21:29 [31mIOMFB_FDR_Loader[39;49m[0m
+-rwxr-xr-x    1 root   wheel    170416 Jun 24 21:29 [31mIOSDebug[39;49m[0m
+-rwxr-xr-x   78 root   wheel    118928 Jun 24 21:29 [31mResMerger[39;49m[0m
+-rwxr-xr-x   78 root   wheel    118928 Jun 24 21:29 [31mRez[39;49m[0m
+-rwxr-xr-x    1 root   wheel    136048 Jun 24 21:29 [31mSafeEjectGPU[39;49m[0m
+-rwxr-xr-x   78 root   wheel    118928 Jun 24 21:29 [31mSetFile[39;49m[0m
+-rwxr-xr-x   78 root   wheel    118928 Jun 24 21:29 [31mSplitForks[39;49m[0m
+-rwxr-xr-x    1 root   wheel    347840 Jun 24 21:29 [31maa[39;49m[0m
+-rwxr-xr-x   16 root   wheel    135488 Jun 24 21:29 [31mactool[39;49m[0m
+-rwxr-xr-x    1 root   wheel    222816 Jun 24 21:29 [31maea[39;49m[0m
+-rwxr-xr-x    1 root   wheel    171280 Jun 24 21:29 [31mafclip[39;49m[0m
+-rwxr-xr-x    1 root   wheel    361824 Jun 24 21:29 [31mafconvert[39;49m[0m
+-rwxr-xr-x    1 root   wheel    136000 Jun 24 21:29 [31mafhash[39;49m[0m
+-rwxr-xr-x    1 root   wheel    220128 Jun 24 21:29 [31mafida[39;49m[0m
+-rwxr-xr-x    1 root   wheel    226208 Jun 24 21:29 [31mafinfo[39;49m[0m
+-rwxr-xr-x    1 root   wheel    227872 Jun 24 21:29 [31mafktool[39;49m[0m
+-rwxr-xr-x    1 root   wheel    173728 Jun 24 21:29 [31mafplay[39;49m[0m
+-rwxr-xr-x    1 root   wheel    597680 Jun 24 21:29 [31mafscexpand[39;49m[0m
+-rwxr-xr-x    1 root   wheel    120928 Jun 24 21:29 [31magentxtrap[39;49m[0m
+-rwxr-xr-x   16 root   wheel    135488 Jun 24 21:29 [31magvtool[39;49m[0m
+-rwxr-xr-x   15 root   wheel       120 Jun 24 21:29 [31malias[39;49m[0m
+-rwxr-xr-x    1 root   wheel    173488 Jun 24 21:29 [31mapp-sso[39;49m[0m
+-rwxr-xr-x    1 root   wheel    169232 Jun 24 21:29 [31mapplesingle[39;49m[0m
+-rwxr-xr-x    1 root   wheel    102400 Jun 24 21:29 [31mapply[39;49m[0m
+-r-xr-xr-x    4 root   wheel     32136 Jun 24 21:29 [31mapropos[39;49m[0m
+-rwxr-xr-x   78 root   wheel    118928 Jun 24 21:29 [31mar[39;49m[0m
+-rwxr-xr-x    1 root   wheel    121216 Jun 24 21:29 [31march[39;49m[0m
+-rwxr-xr-x    1 root   wheel    205616 Jun 24 21:29 [31marchiveutil[39;49m[0m
+-rwxr-xr-x   78 root   wheel    118928 Jun 24 21:29 [31mas[39;49m[0m
+-rwxr-xr-x   78 root   wheel    118928 Jun 24 21:29 [31masa[39;49m[0m
+-rwxr-xr-x    1 root   wheel   4034112 Jun 24 21:29 [31massetutil[39;49m[0m
+-r-sr-xr-x    3 root   wheel    170832 Jun 24 21:29 [30m[41mat[39;49m[0m
+-rwxr-xr-x    1 root   wheel    211936 Jun 24 21:29 [31matos[39;49m[0m
+-r-sr-xr-x    3 root   wheel    170832 Jun 24 21:29 [30m[41matq[39;49m[0m
+-r-sr-xr-x    3 root   wheel    170832 Jun 24 21:29 [30m[41matrm[39;49m[0m
+-rwxr-xr-x    1 root   wheel    138096 Jun 24 21:29 [31matsutil[39;49m[0m
+
+total 848
+drwxr-xr-x  82 root  wheel    2624 Dec  7 11:58 [34m.[39;49m[0m
+drwxr-xr-x   6 root  wheel     192 Aug 23 17:26 [34m..[39;49m[0m
+-rw-r--r--   1 root  wheel     515 Jun 24 21:29 afpovertcp.cfg
+lrwxr-xr-x   1 root  wheel      15 Jun 24 21:29 [35maliases[39;49m[0m -> postfix/aliases
+-rw-r-----   1 root  wheel   16384 Jun 24 21:29 aliases.db
+drwxr-xr-x   9 root  wheel     288 Jun 24 21:29 [34mapache2[39;49m[0m
+drwxr-xr-x  16 root  wheel     512 Jun 24 21:29 [34masl[39;49m[0m
+-rw-r--r--   1 root  wheel    1051 Jun 24 21:29 asl.conf
+-rw-r--r--   1 root  wheel     149 Jun 24 21:29 auto_home
+-rw-r--r--   1 root  wheel     195 Jun 24 21:29 auto_master
+-rw-r--r--   1 root  wheel    1932 Jun 24 21:29 autofs.conf
+-r--r--r--   1 root  wheel     265 Jun 24 21:29 bashrc
+-rw-r--r--   1 root  wheel    9293 Jun 24 21:29 bashrc_Apple_Terminal
+-rw-r--r--   1 root  wheel    1272 Dec  7 11:58 bootpd.plist
+-rw-r--r--   1 root  wheel     192 Dec  7 11:58 com.apple.mis.rtadvd.conf
+-rw-r--r--   1 root  wheel      82 Jun 24 21:29 com.apple.screensharing.agent.launchd
+-rw-r--r--   1 root  wheel     189 Jun 24 21:29 csh.cshrc
+-rw-r--r--   1 root  wheel     121 Jun 24 21:29 csh.login
+-rw-r--r--   1 root  wheel      39 Jun 24 21:29 csh.logout
+drwxr-xr-x  14 root  _lp       448 Dec  6 13:45 [34mcups[39;49m[0m
+drwxr-xr-x   4 root  wheel     128 Dec  1 06:37 [34mdotnet[39;49m[0m
+-rw-r--r--   1 root  wheel       0 Jun 24 21:29 find.codes
+-rw-r--r--   1 root  wheel     119 Jun 24 21:29 ftpusers
+-rw-r--r--   1 root  wheel    5678 Jun 24 21:29 gettytab
+-rw-r--r--   1 root  wheel    3960 Jun 24 21:29 group
+-rw-r--r--   1 root  wheel     213 Jun 24 21:29 hosts
+-rw-r--r--   1 root  wheel       0 Jun 24 21:29 hosts.equiv
+-r--r--r--   1 root  wheel    1299 Jun 24 21:29 irbrc
+-rw-r--r--   1 root  wheel       0 Jun 24 21:29 kern_loader.conf
+-rw-------   1 root  wheel    1946 Jul 26 10:17 krb5.keytab
+lrwxr-xr-x   1 root  wheel      41 Jul 26 10:17 [35mlocaltime[39;49m[0m -> /var/db/timezone/zoneinfo/America/Chicago
+-rw-r--r--   1 root  wheel     832 Jun 24 21:29 locate.rc
+-rw-r--r--   1 root  wheel     106 Jun 24 21:29 mail.rc
+-r--r--r--   1 root  wheel    2451 Jun 24 21:29 man.conf
+-rw-r--r--   1 root  wheel      36 Jun 24 21:29 manpaths
+drwxr-xr-x   2 root  wheel      64 Jun 24 21:29 [34mmanpaths.d[39;49m[0m
+-rw-------   1 root  wheel   10004 Jun 24 21:29 master.passwd
+drwxr-xr-x   5 root  wheel     160 Nov 20 14:39 [34mmullvad-vpn[39;49m[0m
+-rw-r--r--   1 root  wheel      53 Jun 24 21:29 networks
+-rw-r--r--   1 root  wheel    1318 Jun 24 21:29 newsyslog.conf
+drwxr-xr-x   7 root  wheel     224 Jun 24 21:29 [34mnewsyslog.d[39;49m[0m
+-rw-r--r--   1 root  wheel      43 Jun 24 21:29 nfs.conf
+-rw-r--r--   1 root  wheel     557 Jun 24 21:29 notify.conf
+-rw-r--r--@  1 root  wheel      22 Jan 25  2023 ntp.conf
+-rw-r--r--   1 root  wheel      23 Jun 24 21:29 ntp_opendirectory.conf
+drwxr-xr-x   8 root  wheel     256 Jun 24 21:29 [34mopenldap[39;49m[0m
+drwxr-xr-x  27 root  wheel     864 Jun 24 21:29 [34mpam.d[39;49m[0m
+-rw-r--r--   1 root  wheel    9344 Jun 24 21:29 passwd
+-rw-r--r--   1 root  wheel      75 Jun 24 21:29 paths
+drwxr-xr-x   8 root  wheel     256 Dec  1 06:37 [34mpaths.d[39;49m[0m
+drwxr-xr-x   3 root  wheel      96 Jun 24 21:29 [34mpf.anchors[39;49m[0m
+-rw-r--r--   1 root  wheel    1027 Jun 24 21:29 pf.conf
+-rw-r--r--   1 root  wheel   28311 Jun 24 21:29 pf.os
+drwxr-xr-x  23 root  wheel     736 Jun 24 21:29 [34mpostfix[39;49m[0m
+drwxr-xr-x   2 root  wheel      64 Jun 24 21:29 [34mppp[39;49m[0m
+-r--r--r--   1 root  wheel     189 Jun 24 21:29 profile
+-rw-r--r--   1 root  wheel    6393 Jun 24 21:29 protocols
+drwxr-xr-x   4 root  wheel     128 Jun 24 21:29 [34mracoon[39;49m[0m
+-rw-r--r--   1 root  wheel    1560 Jun 24 21:29 rc.common
+-rw-r--r--   1 root  wheel    5264 Jun 24 21:29 rc.netboot
+lrwxr-xr-x   1 root  wheel      22 Jun 24 21:29 [35mresolv.conf[39;49m[0m -> ../var/run/resolv.conf
+drwxr-xr-x   3 root  wheel      96 Aug 29  2024 [34mresolver[39;49m[0m
+-rw-r--r--   1 root  wheel       0 Jun 24 21:29 rmtab
+-rw-r--r--   1 root  wheel    1735 Jun 24 21:29 rpc
+-rw-r--r--   1 root  wheel     891 Jun 24 21:29 rtadvd.conf
+drwxr-xr-x   7 root  wheel     224 Jun 24 21:29 [34msecurity[39;49m[0m
+-rw-r--r--   1 root  wheel  678260 Jun 24 21:29 services
+-rw-r--r--   1 root  wheel     189 Jun 24 21:29 shells
+drwxr-xr-x   4 root  wheel     128 Jun 24 21:29 [34msnmp[39;49m[0m
+drwxr-xr-x   7 root  wheel     224 Jul 26 10:17 [34mssh[39;49m[0m
+drwxr-xr-x   6 root  wheel     192 Jun 24 21:29 [34mssl[39;49m[0m
+-r--r-----   1 root  wheel     257 Jun 24 21:29 sudo_lecture
+-r--r-----   1 root  wheel    1709 Jun 24 21:29 sudoers
+drwxr-xr-x   2 root  wheel      64 Jun 24 21:29 [34msudoers.d[39;49m[0m
+-rw-r--r--   1 root  wheel      96 Jun 24 21:29 syslog.conf
+-rw-r--r--   1 root  wheel    1316 Jun 24 21:29 ttys
+drwxr-xr-x   5 root  wheel     160 Jun 24 21:29 [34muucp[39;49m[0m
+drwxr-xr-x   6 root  wheel     192 Jun 24 21:29 [34mwfs[39;49m[0m
+-rw-r--r--   1 root  wheel       0 Jun 24 21:29 xtab
+-r--r--r--   1 root  wheel     304 Jun 24 21:29 zprofile
+-r--r--r--   1 root  wheel    3191 Jun 24 21:29 zshrc
+-rw-r--r--   1 root  wheel    9335 Jun 24 21:29 zshrc_Apple_Terminal

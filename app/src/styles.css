@@ -1,0 +1,336 @@
+:root {
+  color-scheme: light dark;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+}
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  height: 100%;
+}
+
+.banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 12px;
+  white-space: pre-line;
+}
+
+.banner-error {
+  background: #7a1f1f;
+  color: #fff;
+}
+
+.banner-notice {
+  background: #1f4a7a;
+  color: #fff;
+}
+
+.banner button {
+  background: transparent;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  font-size: 1.2em;
+}
+
+.app-dialog {
+  border: 1px solid GrayText;
+  border-radius: 8px;
+  min-width: 340px;
+  padding: 16px;
+}
+
+.app-dialog h2 {
+  margin: 0 0 12px;
+  font-size: 1.1em;
+}
+
+.dialog-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 10px;
+}
+
+.dialog-field input {
+  padding: 4px 6px;
+}
+
+.dialog-check {
+  display: block;
+  margin-bottom: 6px;
+}
+
+.dialog-note {
+  margin: 0 0 12px;
+  font-size: 0.85em;
+  opacity: 0.7;
+}
+
+.dialog-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+#settings {
+  padding: 16px 20px;
+}
+
+#settings h1 {
+  margin: 0 0 12px;
+  font-size: 1.2em;
+}
+
+.settings-row {
+  display: block;
+  padding: 4px 0;
+}
+
+.settings-error {
+  color: #c33;
+  white-space: pre-line;
+}
+
+#detail {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.term-root {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.term-host {
+  flex: 1;
+  min-height: 0;
+  padding: 4px;
+}
+
+.term-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-top: 1px solid GrayText;
+}
+
+.term-bar[hidden],
+.term-mismatch[hidden],
+.term-placeholder[hidden] {
+  display: none;
+}
+
+.term-mismatch {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  text-align: center;
+  background: Canvas;
+  color: CanvasText;
+}
+
+#app {
+  display: grid;
+  grid-template-columns: 260px 1fr;
+  grid-template-rows: auto 1fr;
+  height: 100%;
+}
+
+#banner {
+  grid-column: 1 / -1;
+}
+
+#content {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  border-right: 1px solid GrayText;
+}
+
+.sidebar-tree {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 4px 0;
+}
+
+.sidebar-empty {
+  margin: 12px;
+  opacity: 0.7;
+}
+
+.sidebar-footer {
+  padding: 8px;
+  border-top: 1px solid GrayText;
+}
+
+.add-project {
+  width: 100%;
+}
+
+details.project > summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  font-weight: 600;
+  cursor: default;
+  user-select: none;
+}
+
+.project-warning {
+  color: #c33;
+  font-size: 0.8em;
+  font-weight: 400;
+}
+
+.project-warning[hidden] {
+  display: none;
+}
+
+.group-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 10px 2px 18px;
+}
+
+.group-title {
+  margin: 0;
+  font-size: 0.75em;
+  font-weight: 600;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+
+.other-sessions .group-title {
+  padding: 6px 10px 2px;
+  display: block;
+}
+
+.group-add,
+.row-action {
+  background: transparent;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  border-radius: 4px;
+  padding: 0 6px;
+}
+
+.group-add:hover,
+.row-action:hover {
+  background: color-mix(in srgb, currentColor 15%, transparent);
+}
+
+.group-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  min-height: 4px;
+}
+
+.row-item {
+  display: flex;
+  align-items: center;
+  padding-right: 8px;
+}
+
+.row {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 4px 3px 28px;
+  cursor: default;
+  user-select: none;
+}
+
+.row[aria-selected="true"] {
+  background: color-mix(in srgb, Highlight 30%, transparent);
+}
+
+.row:focus-visible,
+details.project > summary:focus-visible {
+  outline: 2px solid Highlight;
+  outline-offset: -2px;
+}
+
+.row-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row-detail {
+  margin-left: auto;
+  font-size: 0.8em;
+  opacity: 0.6;
+  white-space: nowrap;
+}
+
+.status {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  box-sizing: border-box;
+}
+
+.dot.not-started {
+  border: 1.5px solid GrayText;
+}
+
+.dot.running {
+  background: #2da44e;
+}
+
+.dot.exited {
+  background: GrayText;
+}
+
+.spinner {
+  border: 1.5px solid color-mix(in srgb, currentColor 25%, transparent);
+  border-top-color: currentColor;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation-duration: 2.4s;
+  }
+}
+
+.sortable-ghost {
+  opacity: 0.4;
+}

@@ -1,0 +1,36 @@
+{
+  "name": "mothership-app",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "test": "vitest run",
+    "prepare-msd": "node scripts/prepare-msd.mjs",
+    "tauri": "tauri",
+    "app:dev": "npm run prepare-msd -- debug && tauri dev --config src-tauri/tauri.dev.conf.json",
+    "app:build": "npm run prepare-msd -- release && tauri build"
+  },
+  "dependencies": {
+    "@preact/signals-core": "^1.14.5",
+    "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/plugin-dialog": "^2.9.0",
+    "@tauri-apps/plugin-opener": "^2.7.3",
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/addon-unicode11": "^0.9.0",
+    "@xterm/addon-web-links": "^0.12.0",
+    "@xterm/addon-webgl": "^0.19.0",
+    "@xterm/xterm": "^6.0.0",
+    "sortablejs": "^1.15.7"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.0",
+    "@types/node": "^26.6.11",
+    "@types/sortablejs": "^1.15.9",
+    "jsdom": "^29.1.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  }
+}

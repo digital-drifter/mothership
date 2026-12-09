@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "enabledAgents": ["claude", "codex"],
+  "projects": [
+    {
+      "slug": "web",
+      "name": "Café Web — 日本語",
+      "path": "/Users/example/Code/web app é",
+      "commands": [
+        {"slug": "dev", "name": "Dev server", "run": "npm run dev", "autostart": true, "directory": null},
+        {"slug": "test", "name": "Tests", "run": "npm test", "autostart": false, "directory": "packages/ui"}
+      ],
+      "agentOrder": ["web-claude-2", "web-claude-1"],
+      "terminalOrder": ["web-term-1"],
+      "tools": [
+        {"id": "t1", "kind": "browser", "url": "http://localhost:3000", "extra": {"nested": [1, 2, {"deep": null}], "flag": true}}
+      ]
+    }
+  ],
+  "tools": [
+    {"id": "g1", "kind": "docs", "title": "Docs ✨", "unknownKey": {"a": [1, 2.5, "x"]}}
+  ],
+  "connections": [
+    {"id": "c1", "host": "example.com", "port": 22, "forwards": [{"local": 5432, "remote": 5432}], "futureField": "kept"}
+  ]
+}

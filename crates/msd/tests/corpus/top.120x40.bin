@@ -1,0 +1,79 @@
+[?1049l[0m]8;;\[?6l[r[?7h[H[2J[3J
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[1;1H[?1049h[H
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[1;1H[?1h=[?2004l[?1000l[?1002l[?1003l[?1006l[?1004l[2 q[H[2JProcesses: 735 total, 3 running, 1 stuck, 731 sleeping, 5392 threads[1;112H03:15:22[2dLoad Avg: 2.75, 4.30, 4.81  CPU usage: 12.60% user, 14.97% sys, 72.41% idle[3dSharedLibs: 460M resident, 109M data, 81M linkedit.[4dMemRegions: 1743264 total, 3760M resident, 98M private, 1054M shared.[5dPhysMem: 15G used (2823M wired, 6532M compressor), 304M unused.[6dVM: 415T vsize, 6144M framework vsize, 138163431(0) swapins, 155066445(0) swapouts.[7dNetworks: packets: 627284666/604G in, 402990897/424G out. Disks: 1662792319/30T read, 350847183/12T written.[9dPID[9;30HCOMMAND[9;65H(B[0;7m%CPU[9;92H(B[mMEM[10d83711[10;30Hsleep[10;65H0.0[10;92H833K[4d[M[1;14H3[1;34H730 sleeping, 5367 threads         [119G3[2;40H6.83% user, 9.74% sys, 83[2P[3;53HMemRegions: 62 total, 1216K resident, 98M private, 1056M shared.[4;23H2[4;35H24[4;53H17[5;7H4[6;26H701[6;45H931[6;72H5777[6;95H6[9d[1;14H1[1;23H6[1;35H25[1;51H5[119G4[2;11H3.2[20G8, 4.84[2;40H7.42[2;52H10.41% sys, 82.16% idle[3;65H0 total, 0B[4P[4;23H1[4;35H09[4;52H298[5;7H3[6;27H33[6;46H60[6;72H7142[6;95H8[9d[1;14H0[1;23H3[1;36H7[1;50H59[119G5[2;40H8.2% user, 9.29% sys, 82.68[2P[4;34H49[4;53H82[6;27H50[6;46H75[6;72H8659[6;93H336[9d

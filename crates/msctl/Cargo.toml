@@ -1,0 +1,23 @@
+[package]
+name = "msctl"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+msd-protocol.workspace = true
+tokio = { workspace = true, features = ["signal"] }
+serde_json.workspace = true
+tracing.workspace = true
+clap = { version = "4", features = ["derive"] }
+crossterm = "0.29"
+
+[target.'cfg(unix)'.dependencies]
+libc.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

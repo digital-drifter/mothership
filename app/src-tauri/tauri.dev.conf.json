@@ -1,0 +1,16 @@
+{
+  "identifier": "app.mothership.desktop.dev",
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Mothership (dev)",
+        "width": 1200,
+        "height": 800,
+        "minWidth": 700,
+        "minHeight": 400,
+        "dragDropEnabled": false
+      }
+    ]
+  }
+}

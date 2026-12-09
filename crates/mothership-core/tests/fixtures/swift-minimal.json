@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "projects": [
+    {
+      "slug": "api",
+      "name": "API",
+      "path": "/Users/example/Code/api",
+      "commands": [
+        {"slug": "run", "name": "Run", "run": "cargo run", "autostart": false}
+      ]
+    }
+  ]
+}

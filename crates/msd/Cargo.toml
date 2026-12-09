@@ -1,0 +1,34 @@
+[package]
+name = "msd"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[features]
+# Exposes `msd::testing` (screen snapshots and round-trip comparison) to integration tests.
+testing = []
+
+[dependencies]
+msd-protocol.workspace = true
+tokio = { workspace = true, features = ["signal"] }
+anyhow.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+tracing-appender.workspace = true
+serde_json.workspace = true
+portable-pty = "0.9"
+alacritty_terminal = "0.26"
+cursor-icon = "1"
+
+[target.'cfg(unix)'.dependencies]
+libc.workspace = true
+
+[dev-dependencies]
+msd = { path = ".", features = ["testing"] }
+msctl = { path = "../msctl" }
+tempfile.workspace = true
+proptest = "1"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys.workspace = true

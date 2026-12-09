@@ -1,0 +1,145 @@
+name: Release
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+env:
+  CARGO_TERM_COLOR: always
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: build ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            name: windows-x86_64
+            ext: .exe
+          - os: macos-latest
+            name: macos-aarch64
+            ext: ""
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install the pinned toolchain
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - name: Build release binaries
+        run: cargo build --release -p msd -p msctl
+      - name: Collect msd and msctl only
+        shell: bash
+        run: |
+          mkdir -p dist
+          cp target/release/msd${{ matrix.ext }} target/release/msctl${{ matrix.ext }} dist/
+          ls -l dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: msd-${{ matrix.name }}
+          path: dist/*
+          if-no-files-found: error
+
+  app:
+    name: app ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            name: macos-aarch64
+            bundles: app
+          - os: windows-latest
+            name: windows-x86_64
+            bundles: nsis
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install the pinned toolchain
+        run: rustup toolchain install
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            . -> target
+            app/src-tauri -> target
+      - name: Install npm dependencies
+        working-directory: app
+        run: npm ci
+      - name: Build the app
+        working-directory: app
+        # Only the bundle that is shipped as the main file: Tauri's dmg step drives Finder,
+        # and a failure there must not stop the .app or the installer from being released.
+        run: npm run app:build -- --bundles ${{ matrix.bundles }}
+      - name: Collect the macOS app
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          bundle=app/src-tauri/target/release/bundle
+          mkdir -p dist
+          # ditto keeps the bundle's structure, symlinks and permissions; plain zip can break them.
+          ditto -c -k --keepParent "$bundle"/macos/*.app dist/Mothership-macos-aarch64.zip
+          ls -l dist
+      - name: Make a dmg (optional)
+        if: runner.os == 'macOS'
+        continue-on-error: true
+        shell: bash
+        run: |
+          # hdiutil needs no Finder, unlike Tauri's own dmg bundler.
+          hdiutil create -volname Mothership \
+            -srcfolder app/src-tauri/target/release/bundle/macos/Mothership.app \
+            -ov -format UDZO dist/Mothership-macos-aarch64.dmg
+          ls -l dist
+      - name: Collect the Windows installer
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          mkdir -p dist
+          cp app/src-tauri/target/release/bundle/nsis/*-setup.exe dist/
+          ls -l dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-${{ matrix.name }}
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    name: draft release
+    needs: [build, app]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: msd-*
+          path: artifacts
+      - name: Zip each platform
+        run: |
+          cd artifacts
+          for dir in msd-*; do
+            (cd "$dir" && zip -j "../$dir.zip" ./*)
+          done
+          ls -l *.zip
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: app-*
+          path: app-artifacts
+          merge-multiple: true
+      - name: Create a draft release with the zips and the app
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" artifacts/*.zip app-artifacts/* \
+            --draft --title "$GITHUB_REF_NAME" --generate-notes

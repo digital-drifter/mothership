@@ -1,0 +1,47 @@
+import { api } from "./ipc";
+import "./styles.css";
+
+function message(e: unknown): string {
+  return typeof e === "string" ? e : e instanceof Error ? e.message : JSON.stringify(e);
+}
+
+export async function renderSettings(root: HTMLElement): Promise<void> {
+  root.replaceChildren();
+  const heading = document.createElement("h1");
+  heading.textContent = "Agents";
+  const error = document.createElement("p");
+  error.className = "settings-error";
+  error.setAttribute("role", "alert");
+  error.hidden = true;
+  const list = document.createElement("div");
+  root.append(heading, list, error);
+
+  try {
+    const { agents } = await api.getSettings();
+    for (const agent of agents) {
+      const row = document.createElement("label");
+      row.className = "settings-row";
+      const box = document.createElement("input");
+      box.type = "checkbox";
+      box.checked = agent.enabled;
+      box.addEventListener("change", () => {
+        error.hidden = true;
+        api.setAgentEnabled(agent.id, box.checked).catch((e: unknown) => {
+          box.checked = !box.checked;
+          error.textContent = message(e);
+          error.hidden = false;
+        });
+      });
+      row.append(box, ` ${agent.name}`);
+      list.append(row);
+    }
+  } catch (e) {
+    error.textContent = message(e);
+    error.hidden = false;
+  }
+}
+
+const settingsRoot = document.getElementById("settings");
+if (settingsRoot) {
+  void renderSettings(settingsRoot);
+}
