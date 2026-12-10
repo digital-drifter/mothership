@@ -40,6 +40,10 @@ const mocks = vi.hoisted(() => {
     onBinary(handler: (d: string) => void): void {
       this.binaryHandler = handler;
     }
+    keyHandler: (e: KeyboardEvent) => boolean = () => true;
+    attachCustomKeyEventHandler(handler: (e: KeyboardEvent) => boolean): void {
+      this.keyHandler = handler;
+    }
   }
   return {
     invoke: vi.fn(async (_cmd: string, _args?: unknown, _opts?: unknown): Promise<unknown> => undefined),
@@ -403,6 +407,39 @@ describe("terminal view", () => {
     expect(Array.from(inputs[0]?.[1] as Uint8Array)).toEqual([0xc3, 0xa9]);
     expect(inputs[0]?.[2]).toEqual({ headers: { session: "proj-claude" } });
     expect(Array.from(inputs[1]?.[1] as Uint8Array)).toEqual([0xff]);
+  });
+
+  it("sends Shift+Enter as ESC CR, once, and keeps xterm from sending a plain Enter", async () => {
+    const view = mount();
+    view.show(agent);
+    await flush();
+    const term = mocks.FakeTerminal.instances[0];
+    if (!term) throw new Error("no terminal");
+    const key = (type: string, init: KeyboardEventInit): boolean =>
+      term.keyHandler(new KeyboardEvent(type, { key: "Enter", ...init }));
+
+    expect(key("keydown", { shiftKey: true })).toBe(false);
+    expect(key("keypress", { shiftKey: true })).toBe(false);
+    expect(key("keyup", { shiftKey: true })).toBe(false);
+    const inputs = calls("terminal_input");
+    expect(inputs).toHaveLength(1);
+    expect(Array.from(inputs[0]?.[0] as Uint8Array)).toEqual([0x1b, 0x0d]);
+  });
+
+  it("leaves plain Enter, other modifiers and other keys to xterm", async () => {
+    const view = mount();
+    view.show(agent);
+    await flush();
+    const term = mocks.FakeTerminal.instances[0];
+    if (!term) throw new Error("no terminal");
+    const key = (init: KeyboardEventInit): boolean => term.keyHandler(new KeyboardEvent("keydown", init));
+
+    expect(key({ key: "Enter" })).toBe(true);
+    expect(key({ key: "Enter", shiftKey: true, ctrlKey: true })).toBe(true);
+    expect(key({ key: "Enter", shiftKey: true, altKey: true })).toBe(true);
+    expect(key({ key: "Enter", shiftKey: true, metaKey: true })).toBe(true);
+    expect(key({ key: "A", shiftKey: true })).toBe(true);
+    expect(calls("terminal_input")).toHaveLength(0);
   });
 
   it("sends resize only when the size changed", async () => {

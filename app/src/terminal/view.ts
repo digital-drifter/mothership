@@ -290,6 +290,16 @@ export function mountTerminal(root: HTMLElement): TerminalView {
   }
 
   term.onData((data) => sendInput(new TextEncoder().encode(data)));
+  // Enter and Shift+Enter are both "\r" in the standard key encoding, so a program can't tell
+  // them apart. Send Shift+Enter as ESC CR (the Alt+Enter encoding), which agent CLIs read as
+  // "insert a newline".
+  term.attachCustomKeyEventHandler((event: KeyboardEvent): boolean => {
+    const shiftEnter =
+      event.key === "Enter" && event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey;
+    if (!shiftEnter) return true;
+    if (event.type === "keydown") sendInput(new Uint8Array([0x1b, 0x0d]));
+    return false;
+  });
   term.onBinary((data) => sendInput(Uint8Array.from(data, (c) => c.charCodeAt(0) & 0xff)));
 
   const observer = new ResizeObserver(() => {
