@@ -39,6 +39,7 @@ pub struct ProjectSection {
     pub agents: Vec<Row>,
     pub commands: Vec<Row>,
     pub terminals: Vec<Row>,
+    pub notes: Vec<Row>,
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize)]
@@ -116,6 +117,19 @@ fn section(
             .collect()
     };
 
+    let notes = project
+        .notes
+        .iter()
+        .map(|note| Row {
+            id: session_name(&project.slug, ItemKind::Note, &note.id),
+            kind: ItemKind::Note,
+            name: note.name.clone(),
+            state: RowState::NotStarted,
+            busy: false,
+            command_slug: None,
+        })
+        .collect();
+
     ProjectSection {
         slug: project.slug.clone(),
         name: project.name.clone(),
@@ -124,6 +138,7 @@ fn section(
         agents: rows_of(ItemKind::Agent, &project.agent_order),
         commands,
         terminals: rows_of(ItemKind::Terminal, &project.terminal_order),
+        notes,
     }
 }
 
@@ -248,7 +263,7 @@ mod tests {
     use msd_protocol::ExitInfo;
 
     use super::*;
-    use crate::config::CommandConfig;
+    use crate::config::{CommandConfig, NoteConfig};
 
     fn info(
         name: &str,
@@ -311,6 +326,7 @@ mod tests {
             commands,
             agent_order,
             terminal_order: vec![],
+            notes: vec![],
             tools: vec![],
         });
         config
@@ -318,6 +334,43 @@ mod tests {
 
     fn exists(_: &str) -> bool {
         true
+    }
+
+    #[test]
+    fn notes_are_listed_in_config_order() {
+        let mut config = config(vec![], vec![]);
+        config.projects[0].notes = vec![
+            NoteConfig {
+                id: "n1".into(),
+                name: "First".into(),
+            },
+            NoteConfig {
+                id: "n2".into(),
+                name: "Second".into(),
+            },
+        ];
+        let model = build_sidebar(&config, &[], 100, &exists);
+        let notes = &model.projects[0].notes;
+        assert_eq!(
+            notes.iter().map(|r| r.id.as_str()).collect::<Vec<_>>(),
+            ["ms-p-note-n1", "ms-p-note-n2"]
+        );
+        assert_eq!(
+            notes.iter().map(|r| r.name.as_str()).collect::<Vec<_>>(),
+            ["First", "Second"]
+        );
+        assert!(notes.iter().all(|r| r.kind == ItemKind::Note
+            && r.state == RowState::NotStarted
+            && !r.busy
+            && r.command_slug.is_none()));
+    }
+
+    #[test]
+    fn a_session_labelled_note_is_not_a_note() {
+        let config = config(vec![], vec![]);
+        let sessions = vec![session("p", "note", "x", "X", None, 1, 0)];
+        let model = build_sidebar(&config, &sessions, 100, &exists);
+        assert!(model.projects[0].notes.is_empty());
     }
 
     #[test]

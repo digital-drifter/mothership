@@ -57,6 +57,7 @@ impl Fixture {
                     .collect(),
                 agent_order: vec![],
                 terminal_order: vec![],
+                notes: vec![],
                 tools: vec![],
             }],
             tools: vec![],

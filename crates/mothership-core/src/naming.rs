@@ -10,6 +10,7 @@ pub enum ItemKind {
     Agent,
     Command,
     Terminal,
+    Note,
 }
 
 impl ItemKind {
@@ -18,9 +19,11 @@ impl ItemKind {
             ItemKind::Agent => "agent",
             ItemKind::Command => "cmd",
             ItemKind::Terminal => "term",
+            ItemKind::Note => "note",
         }
     }
 
+    /// Notes never run in the daemon, so `"note"` is deliberately not accepted here.
     pub fn from_label(s: &str) -> Option<Self> {
         match s {
             "agent" => Some(ItemKind::Agent),
@@ -160,6 +163,17 @@ mod tests {
             serde_json::to_string(&ItemKind::Command).unwrap(),
             "\"command\""
         );
+    }
+
+    #[test]
+    fn note_label_is_not_a_session_kind() {
+        assert_eq!(ItemKind::Note.label(), "note");
+        assert_eq!(ItemKind::from_label("note"), None);
+        assert_eq!(
+            session_name("p", ItemKind::Note, "abc123"),
+            "ms-p-note-abc123"
+        );
+        assert_eq!(serde_json::to_string(&ItemKind::Note).unwrap(), "\"note\"");
     }
 
     #[test]

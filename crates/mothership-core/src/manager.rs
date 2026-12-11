@@ -10,7 +10,7 @@ use msd_protocol::{CreateParams, SessionInfo};
 
 use crate::agents;
 use crate::config::{
-    CommandConfig, ConfigStore, MothershipConfig, ProjectConfig, resolve_directory,
+    CommandConfig, ConfigStore, MothershipConfig, ProjectConfig, order_notes, resolve_directory,
 };
 use crate::error::AppError;
 use crate::launch::{Shell, env_overrides};
@@ -445,6 +445,7 @@ impl SessionManager {
             commands: Vec::new(),
             agent_order: Vec::new(),
             terminal_order: Vec::new(),
+            notes: Vec::new(),
             tools: Vec::new(),
         };
         self.commit(|c| c.projects.push(project))?;
@@ -573,6 +574,7 @@ impl SessionManager {
             match kind {
                 ItemKind::Agent => p.agent_order = ids.to_vec(),
                 ItemKind::Terminal => p.terminal_order = ids.to_vec(),
+                ItemKind::Note => order_notes(p, ids),
                 ItemKind::Command => {
                     let slug = p.slug.clone();
                     let position = |cmd: &CommandConfig| {

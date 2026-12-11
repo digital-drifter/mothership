@@ -1,4 +1,5 @@
 use crate::error::AppError;
+use crate::naming::{ItemKind, session_name};
 use serde::{Deserialize, Serialize};
 use std::ffi::OsString;
 use std::path::{Component, Path, PathBuf};
@@ -33,6 +34,8 @@ pub struct ProjectConfig {
     #[serde(default)]
     pub terminal_order: Vec<String>,
     #[serde(default)]
+    pub notes: Vec<NoteConfig>,
+    #[serde(default)]
     pub tools: Vec<serde_json::Value>,
 }
 
@@ -45,6 +48,23 @@ pub struct CommandConfig {
     pub autostart: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub directory: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NoteConfig {
+    pub id: String,
+    pub name: String,
+}
+
+/// Sorts the project's notes by the position of each note's row id in `ids`.
+/// Stable: unlisted notes keep their relative order at the end.
+pub fn order_notes(project: &mut ProjectConfig, ids: &[String]) {
+    let slug = project.slug.clone();
+    project.notes.sort_by_key(|note| {
+        let id = session_name(&slug, ItemKind::Note, &note.id);
+        ids.iter().position(|i| *i == id).unwrap_or(usize::MAX)
+    });
 }
 
 impl MothershipConfig {
@@ -247,6 +267,43 @@ mod tests {
         assert!(c.tools.is_empty() && c.connections.is_empty());
         let p = &c.projects[0];
         assert!(p.agent_order.is_empty() && p.terminal_order.is_empty() && p.tools.is_empty());
+    }
+
+    fn note(id: &str, name: &str) -> NoteConfig {
+        NoteConfig {
+            id: id.into(),
+            name: name.into(),
+        }
+    }
+
+    #[test]
+    fn old_file_without_notes_loads() {
+        let json = r#"{"slug":"p","name":"P","path":"/p","commands":[]}"#;
+        let project: ProjectConfig = serde_json::from_str(json).unwrap();
+        assert_eq!(project.notes, vec![]);
+    }
+
+    #[test]
+    fn notes_round_trip() {
+        let mut project: ProjectConfig =
+            serde_json::from_str(r#"{"slug":"p","name":"P","path":"/p","commands":[]}"#).unwrap();
+        project.notes = vec![note("abc123", "Scratch")];
+        let json = serde_json::to_string(&project).unwrap();
+        let back: ProjectConfig = serde_json::from_str(&json).unwrap();
+        assert_eq!(back.notes, vec![note("abc123", "Scratch")]);
+    }
+
+    #[test]
+    fn order_notes_sorts_listed_and_keeps_the_rest() {
+        let mut project: ProjectConfig =
+            serde_json::from_str(r#"{"slug":"p","name":"P","path":"/p","commands":[]}"#).unwrap();
+        project.notes = vec![note("a", "A"), note("b", "B"), note("c", "C")];
+        order_notes(
+            &mut project,
+            &["ms-p-note-c".to_string(), "ms-p-note-a".to_string()],
+        );
+        let ids: Vec<_> = project.notes.iter().map(|n| n.id.as_str()).collect();
+        assert_eq!(ids, ["c", "a", "b"]);
     }
 
     #[test]
