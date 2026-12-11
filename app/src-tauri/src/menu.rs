@@ -22,10 +22,11 @@ fn project_shortcuts(projects: &[(String, String)]) -> Vec<(String, String, Stri
         .collect()
 }
 
-/// Whether a requested exit must be ignored: a plain quit (no exit code) while Stop All and
-/// Quit is in flight. `app.exit(code)` always carries a code, so it is never prevented.
-pub fn should_prevent_exit(stopping: bool, code: Option<i32>) -> bool {
-    stopping && code.is_none()
+/// Whether a requested exit must be ignored: every plain quit (no exit code), which the UI
+/// answers by saving notes and then calling `quit`. `app.exit(code)` always carries a code, so
+/// it is never prevented.
+pub fn should_prevent_exit(_stopping: bool, code: Option<i32>) -> bool {
+    code.is_none()
 }
 
 /// Whether handling `id` happens in the main window, which must then be shown first.
@@ -172,10 +173,10 @@ mod tests {
     }
 
     #[test]
-    fn plain_quit_is_prevented_only_while_stopping() {
+    fn a_plain_quit_is_always_prevented() {
+        assert!(should_prevent_exit(false, None));
         assert!(should_prevent_exit(true, None));
-        assert!(!should_prevent_exit(false, None));
-        assert!(!should_prevent_exit(true, Some(0)));
         assert!(!should_prevent_exit(false, Some(0)));
+        assert!(!should_prevent_exit(true, Some(0)));
     }
 }

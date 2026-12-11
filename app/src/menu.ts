@@ -1,5 +1,6 @@
 import { confirmAction } from "./dialogs";
 import { api } from "./ipc";
+import { saveBeforeQuit } from "./notes/quit";
 import { addProject } from "./sidebar/actions";
 import { revealProject } from "./sidebar/render";
 import { banner, selected, sidebar } from "./state";
@@ -19,7 +20,9 @@ async function stopAllAndQuit(): Promise<void> {
     "Every running agent, command and terminal will be ended.",
     "Stop All and Quit",
   );
-  if (ok) await api.stopAllAndQuit();
+  if (!ok) return;
+  if (!(await saveBeforeQuit())) return;
+  await api.stopAllAndQuit();
 }
 
 /** Handles a click on a native menu item, by its id. Failures go to the banner. */

@@ -67,6 +67,7 @@ export interface EventMap {
   notice: string;
   connection: ConnectionState;
   menu: string;
+  "quit-requested": null;
 }
 
 export function on<E extends keyof EventMap>(

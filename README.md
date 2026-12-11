@@ -213,6 +213,7 @@ The Mothership app is a desktop command center built on `msd`: Tauri 2, with a T
 - A sidebar with one section per project, each with **Agents**, **Commands** and **Terminals**, status dots, a working spinner on agents, drag to reorder and right-click menus.
 - Agents (Claude Code, Codex, Gemini CLI and more; tick which ones show in the **+** menu in Settings), commands with Stop (Ctrl-C, then kill after 5 s), Restart and **Start automatically**, and plain terminals. A project's folder being missing is shown, and its sessions can't be started.
 - Every session runs in `msd`, so quitting the app leaves them all running and reopening it shows each screen as it was, even Claude Code's full-screen UI. **Stop All and Quit** ends them all first.
+- Notes: a plain-text note per project, in the sidebar next to its sessions. They save by themselves a moment after you stop typing, and again before the app closes or quits.
 - On macOS, the first launch imports the projects from the Swift app (see below).
 
 **Build and develop**
@@ -237,8 +238,10 @@ cd app && npm run app:dev               # a dev build, kept apart from the insta
 |---|---|
 | macOS | `~/Library/Application Support/app.mothership.desktop/projects.json` |
 | Windows | `%APPDATA%\app.mothership.desktop\projects.json` |
+| Notes, macOS | `~/Library/Application Support/app.mothership.desktop/notes/` |
+| Notes, Windows | `%APPDATA%\app.mothership.desktop\notes\` |
 
-If the file can't be read it's kept as `projects.json.broken-<time>` next to it, never deleted.
+If the file can't be read it's kept as `projects.json.broken-<time>` next to it, never deleted. Notes are private to the app: their text is only ever written under that notes folder, never into the project's folder.
 
 **See the app's sessions from a terminal.** The app uses its own daemon instance, called `app`:
 

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 
 vi.mock("./ipc", () => ({ api: { openSettings: vi.fn(), stopAllAndQuit: vi.fn() } }));
 vi.mock("./dialogs", () => ({ confirmAction: vi.fn() }));
+vi.mock("./notes/quit", () => ({ saveBeforeQuit: vi.fn() }));
 vi.mock("./sidebar/actions", () => ({ addProject: vi.fn() }));
 vi.mock("./sidebar/render", () => ({ revealProject: vi.fn() }));
 
@@ -9,6 +10,7 @@ import { confirmAction } from "./dialogs";
 import { api } from "./ipc";
 import type { ProjectSection, SidebarModel } from "./ipc";
 import { handleMenu } from "./menu";
+import { saveBeforeQuit } from "./notes/quit";
 import { addProject } from "./sidebar/actions";
 import { revealProject } from "./sidebar/render";
 import { banner, selected, sidebar } from "./state";
@@ -35,6 +37,7 @@ function project(slug: string, ids: string[]): ProjectSection {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(saveBeforeQuit).mockResolvedValue(true);
   banner.value = null;
   selected.value = null;
   const model: SidebarModel = { projects: [project("a", ["a-1", "a-2"]), project("b", [])], other: [] };
@@ -50,6 +53,30 @@ describe("handleMenu", () => {
   test("testSettingsOpensTheSettingsWindow", async () => {
     await handleMenu("settings");
     expect(api.openSettings).toHaveBeenCalledTimes(1);
+  });
+
+  test("testStopAllSavesNotesBeforeStopping", async () => {
+    const calls: string[] = [];
+    vi.mocked(confirmAction).mockImplementation(async () => {
+      calls.push("confirm");
+      return true;
+    });
+    vi.mocked(saveBeforeQuit).mockImplementation(async () => {
+      calls.push("save");
+      return true;
+    });
+    vi.mocked(api.stopAllAndQuit).mockImplementation(async () => {
+      calls.push("stop");
+    });
+    await handleMenu("stop_all");
+    expect(calls).toEqual(["confirm", "save", "stop"]);
+  });
+
+  test("testStopAllIsCancelledWhenNotesCannotBeSaved", async () => {
+    vi.mocked(confirmAction).mockResolvedValue(true);
+    vi.mocked(saveBeforeQuit).mockResolvedValue(false);
+    await handleMenu("stop_all");
+    expect(api.stopAllAndQuit).not.toHaveBeenCalled();
   });
 
   test("testProjectSelectsItsFirstRowAndUnfolds", async () => {

@@ -90,9 +90,15 @@ If the app instead shows an error screen saying your sessions are still running 
 
 Run a long command in a terminal (for example `ping -t localhost`) and press **Ctrl+C**. Expected: the command is interrupted. The app must not copy or cut instead (there is no Edit menu on Windows).
 
+## 11. Notes are saved when the app quits
+
+1. Add a project if there is none, create a note in it, and type a line.
+2. Quit straight away, within half a second of typing: **Cmd+Q** (macOS) or **Ctrl+Q** (Windows). On Windows, repeat the check by closing the window instead.
+3. Open the app again and select the note. Expected: the line is there.
+
 ## What to send back
 
-1. A pass or fail for each step 1 to 10, and what you saw if it failed.
+1. A pass or fail for each step 1 to 11, and what you saw if it failed.
 2. Screenshots of any difference you noticed (steps 2 and 3 especially, before and after the quit).
 3. The most recent `msd.YYYY-MM-DD.log` from `~/Library/Application Support/Mothership/msd/app/` (macOS) or `%LOCALAPPDATA%\Mothership\msd\app\` (Windows). It may contain project paths, so check it before sharing.
 4. The output of `msctl -L app ls` after step 2.

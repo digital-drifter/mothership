@@ -209,8 +209,8 @@ enum CloseAction {
     Keep,
     /// Hide the window and keep running (macOS).
     Hide,
-    /// Close it, and with it the app.
-    Close,
+    /// Keep the window and ask the UI to save the notes and then quit (non-macOS).
+    AskToQuit,
 }
 
 fn close_action(stopping: bool, macos: bool) -> CloseAction {
@@ -219,7 +219,23 @@ fn close_action(stopping: bool, macos: bool) -> CloseAction {
     } else if macos {
         CloseAction::Hide
     } else {
-        CloseAction::Close
+        CloseAction::AskToQuit
+    }
+}
+
+/// Asks the main window to save the notes and then call `quit`. Shows the window first, since it
+/// may be hidden (macOS) and a dialog must be seen. With no main webview there is nothing to ask:
+/// exits at once.
+fn request_quit(app: &AppHandle) {
+    let Some(window) = app.get_webview_window("main") else {
+        app.exit(0);
+        return;
+    };
+    let _ = window.show();
+    let _ = window.unminimize();
+    let _ = window.set_focus();
+    if let Err(e) = window.emit("quit-requested", ()) {
+        tracing::warn!("could not emit quit-requested: {e}");
     }
 }
 
@@ -287,14 +303,9 @@ pub fn run() {
                                 tracing::warn!("could not hide the window: {e}");
                             }
                         }
-                        CloseAction::Close => {
-                            // The app ends with its last window: Settings must not keep it alive.
-                            if let Some(settings) =
-                                window.app_handle().get_webview_window("settings")
-                                && let Err(e) = settings.close()
-                            {
-                                tracing::warn!("could not close settings: {e}");
-                            }
+                        CloseAction::AskToQuit => {
+                            api.prevent_close();
+                            request_quit(window.app_handle());
                         }
                     }
                 }
@@ -347,6 +358,10 @@ pub fn run() {
                 let stopping = app.state::<AppState>().stopping.load(Ordering::SeqCst);
                 if menu::should_prevent_exit(stopping, code) {
                     api.prevent_exit();
+                    // While Stop All and Quit runs, the plain quit is just ignored.
+                    if !stopping {
+                        request_quit(app);
+                    }
                 }
             }
             #[cfg(target_os = "macos")]
@@ -424,7 +439,7 @@ mod tests {
         assert_eq!(close_action(true, true), CloseAction::Keep);
         assert_eq!(close_action(true, false), CloseAction::Keep);
         assert_eq!(close_action(false, true), CloseAction::Hide);
-        assert_eq!(close_action(false, false), CloseAction::Close);
+        assert_eq!(close_action(false, false), CloseAction::AskToQuit);
     }
 
     #[cfg(target_os = "macos")]

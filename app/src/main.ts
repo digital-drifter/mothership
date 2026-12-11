@@ -6,8 +6,24 @@ import { banner, connection, sidebar } from "./state";
 import { followSelection } from "./selection";
 import { mountSidebar } from "./sidebar/render";
 import { flushAndReport } from "./notes/drafts";
+import { saveBeforeQuit } from "./notes/quit";
 import { mountNotes } from "./notes/view";
 import { mountTerminal } from "./terminal/view";
+
+let quitting = false;
+
+/** Saves the notes, then quits. A second request while one is being handled is ignored. */
+async function handleQuitRequest(): Promise<void> {
+  if (quitting) return;
+  quitting = true;
+  try {
+    if (await saveBeforeQuit()) await api.quit();
+  } catch (error) {
+    banner.value = { kind: "error", text: String(error) };
+  } finally {
+    quitting = false;
+  }
+}
 
 async function start(appRoot: HTMLElement): Promise<void> {
   const bannerRoot = document.createElement("div");
@@ -45,6 +61,9 @@ async function start(appRoot: HTMLElement): Promise<void> {
     }),
     on("menu", (id) => {
       void handleMenu(id);
+    }),
+    on("quit-requested", () => {
+      void handleQuitRequest();
     }),
   ]);
 
