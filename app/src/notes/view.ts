@@ -1,6 +1,6 @@
 import { api } from "../ipc";
 import { banner } from "../state";
-import { draftOf, edit, flushAndReport, type NoteRef, retitle } from "./drafts";
+import { describe, draftOf, edit, flushAndReport, type NoteRef, retitle } from "./drafts";
 
 export interface NotesView {
   show(note: NoteRef): void;
@@ -37,7 +37,7 @@ export function mountNotes(root: HTMLElement): NotesView {
       },
       (error: unknown) => {
         if (mine !== generation) return;
-        banner.value = { kind: "error", text: `Couldn't open ${note.name}: ${String(error)}` };
+        banner.value = { kind: "error", text: `Couldn't open ${note.name}: ${describe(error)}` };
       },
     );
   }
@@ -66,6 +66,7 @@ export function mountNotes(root: HTMLElement): NotesView {
       load(note, mine);
     },
     hide(): void {
+      if (shown === null) return;
       void flushAndReport();
       root.hidden = true;
       shown = null;

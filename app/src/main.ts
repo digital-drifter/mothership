@@ -1,22 +1,13 @@
 import "./styles.css";
-import { effect } from "@preact/signals-core";
 import { mountBanner } from "./banner";
 import { handleMenu } from "./menu";
 import { api, on } from "./ipc";
-import { banner, connection, focusNote, selected, sidebar } from "./state";
-import type { ProjectSection, Row } from "./ipc";
+import { banner, connection, sidebar } from "./state";
+import { followSelection } from "./selection";
 import { mountSidebar } from "./sidebar/render";
 import { flushAndReport } from "./notes/drafts";
 import { mountNotes } from "./notes/view";
 import { mountTerminal } from "./terminal/view";
-
-function rowsOf(project: ProjectSection): Row[] {
-  return [...project.agents, ...project.commands, ...project.terminals, ...project.notes];
-}
-
-function findRow(rows: Row[], id: string): Row | null {
-  return rows.find((r) => r.id === id) ?? null;
-}
 
 async function start(appRoot: HTMLElement): Promise<void> {
   const bannerRoot = document.createElement("div");
@@ -36,26 +27,7 @@ async function start(appRoot: HTMLElement): Promise<void> {
   detail.append(terminalRoot, notesRoot);
   const terminal = mountTerminal(terminalRoot);
   const notes = mountNotes(notesRoot);
-  effect(() => {
-    const id = selected.value;
-    const model = sidebar.value;
-    const row = id && model ? findRow(model.projects.flatMap(rowsOf).concat(model.other), id) : null;
-    const project = row?.kind === "note" ? model?.projects.find((p) => p.notes.some((n) => n.id === row.id)) : null;
-    if (row && project) {
-      terminal.hide();
-      notes.show({ id: row.id, project: project.slug, name: row.name });
-      if (focusNote.peek() === row.id) {
-        notes.focus();
-        focusNote.value = null;
-      }
-    } else if (row) {
-      notes.hide();
-      terminal.show(row);
-    } else {
-      notes.hide();
-      terminal.hide();
-    }
-  });
+  followSelection(terminal, notes);
   window.addEventListener("blur", () => void flushAndReport());
 
   await Promise.all([

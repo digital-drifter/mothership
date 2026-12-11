@@ -168,8 +168,9 @@ export function newNote(section: ProjectSection): Promise<void> {
     const name = await promptText({ title: "New Note", label: "Name", confirm: "Create" });
     if (!name) return;
     const id = await api.addNote(section.slug, name);
-    selected.value = id;
+    // Focus is requested first: selecting runs the view update at once.
     focusNote.value = id;
+    selected.value = id;
   });
 }
 

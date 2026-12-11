@@ -176,4 +176,26 @@ describe("notes view", () => {
     view.focus();
     expect(document.activeElement).toBe(area());
   });
+
+  it("hiding twice does not retry a failing save", async () => {
+    readNote.mockResolvedValue("");
+    writeNote.mockRejectedValue(new Error("disk full"));
+    view.show(a);
+    await vi.advanceTimersByTimeAsync(0);
+    type("hello");
+    view.hide();
+    await vi.advanceTimersByTimeAsync(0);
+    banner.value = null;
+    view.hide();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(writeNote).toHaveBeenCalledTimes(1);
+    expect(banner.value).toBeNull();
+  });
+
+  it("a failed load shows the bare error text", async () => {
+    readNote.mockRejectedValue(new Error("not valid UTF-8"));
+    view.show(a);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(banner.value?.text).toBe("Couldn't open Todo: not valid UTF-8");
+  });
 });

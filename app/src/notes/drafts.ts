@@ -42,7 +42,7 @@ function clearTimer(draft: Draft): void {
   }
 }
 
-function describe(error: unknown): string {
+export function describe(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
