@@ -18,8 +18,12 @@ vi.mock("../ipc", () => ({
     newAgent: vi.fn(),
     newCustomAgent: vi.fn(),
     newTerminal: vi.fn(),
+    addNote: vi.fn(),
+    renameNote: vi.fn(),
+    deleteNote: vi.fn(),
   },
 }));
+vi.mock("../notes/drafts", () => ({ discard: vi.fn() }));
 vi.mock("../dialogs", () => ({
   promptText: vi.fn(),
   editCommand: vi.fn(),
@@ -31,7 +35,8 @@ vi.mock("../dialogs", () => ({
 import * as dialogs from "../dialogs";
 import { api } from "../ipc";
 import type { ProjectSection, Row } from "../ipc";
-import { banner, selected } from "../state";
+import { discard } from "../notes/drafts";
+import { banner, focusNote, selected } from "../state";
 import * as actions from "./actions";
 
 const mocked = <T>(fn: T): ReturnType<typeof vi.fn> => fn as unknown as ReturnType<typeof vi.fn>;
@@ -66,6 +71,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   banner.value = null;
   selected.value = null;
+  focusNote.value = null;
 });
 
 describe("sidebar actions", () => {
@@ -217,5 +223,93 @@ describe("sidebar actions", () => {
     expect(api.stopSession).toHaveBeenCalledWith(cmd.id);
     await actions.runCommandAction("restart", section(), cmd);
     expect(api.restartSession).toHaveBeenCalledWith(cmd.id);
+  });
+
+  test("new note creates it, selects it and asks for focus", async () => {
+    mocked(dialogs.promptText).mockResolvedValue("Ideas");
+    mocked(api.addNote).mockResolvedValue("ms-p-note-1");
+    await actions.newNote(section());
+    expect(dialogs.promptText).toHaveBeenCalledWith({ title: "New Note", label: "Name", confirm: "Create" });
+    expect(api.addNote).toHaveBeenCalledWith("p", "Ideas");
+    expect(selected.value).toBe("ms-p-note-1");
+    expect(focusNote.value).toBe("ms-p-note-1");
+  });
+
+  test("new note does nothing when the prompt is cancelled", async () => {
+    mocked(dialogs.promptText).mockResolvedValue(null);
+    await actions.newNote(section());
+    expect(api.addNote).not.toHaveBeenCalled();
+    expect(selected.value).toBeNull();
+  });
+
+  test("rename note prompts with the current name", async () => {
+    mocked(dialogs.promptText).mockResolvedValue("New");
+    await actions.renameNote(section(), row({ kind: "note", id: "ms-p-note-1", name: "Old" }));
+    expect(dialogs.promptText).toHaveBeenCalledWith(expect.objectContaining({ value: "Old" }));
+    expect(api.renameNote).toHaveBeenCalledWith("p", "ms-p-note-1", "New");
+  });
+
+  test("delete note confirms, then discards the draft and deletes", async () => {
+    mocked(dialogs.confirmAction).mockResolvedValue(true);
+    const note = row({ kind: "note", id: "ms-p-note-1", name: "Ideas" });
+    selected.value = note.id;
+    await actions.deleteNote(section(), note);
+    expect(dialogs.confirmAction).toHaveBeenCalledWith(
+      "Delete Ideas?",
+      "The note's text is deleted for good.",
+      "Delete",
+    );
+    expect(discard).toHaveBeenCalledWith("ms-p-note-1");
+    expect(api.deleteNote).toHaveBeenCalledWith("p", "ms-p-note-1");
+    expect(mocked(discard).mock.invocationCallOrder[0]).toBeLessThan(
+      mocked(api.deleteNote).mock.invocationCallOrder[0] as number,
+    );
+    expect(selected.value).toBeNull();
+  });
+
+  test("delete note keeps another selection", async () => {
+    mocked(dialogs.confirmAction).mockResolvedValue(true);
+    selected.value = "other";
+    await actions.deleteNote(section(), row({ kind: "note", id: "ms-p-note-1" }));
+    expect(selected.value).toBe("other");
+  });
+
+  test("delete note does nothing when declined", async () => {
+    mocked(dialogs.confirmAction).mockResolvedValue(false);
+    await actions.deleteNote(section(), row({ kind: "note", id: "ms-p-note-1" }));
+    expect(discard).not.toHaveBeenCalled();
+    expect(api.deleteNote).not.toHaveBeenCalled();
+  });
+
+  test("runNoteAction dispatches rename and delete", async () => {
+    mocked(dialogs.promptText).mockResolvedValue("N");
+    const note = row({ kind: "note", id: "ms-p-note-1" });
+    await actions.runNoteAction("rename", section(), note);
+    expect(api.renameNote).toHaveBeenCalled();
+    mocked(dialogs.confirmAction).mockResolvedValue(true);
+    await actions.runNoteAction("delete", section(), note);
+    expect(api.deleteNote).toHaveBeenCalled();
+  });
+
+  test("remove project says its notes are deleted for good", async () => {
+    mocked(dialogs.confirmAction).mockResolvedValue(true);
+    const note = (id: string): Row => row({ kind: "note", id });
+    await actions.removeProject(section({ notes: [note("n1"), note("n2")] }));
+    expect(mocked(dialogs.confirmAction).mock.calls[0]?.[1]).toContain("Its 2 notes are deleted for good.");
+    expect(discard).toHaveBeenCalledWith("n1");
+    expect(discard).toHaveBeenCalledWith("n2");
+    expect(api.removeProject).toHaveBeenCalledWith("p");
+    mocked(dialogs.confirmAction).mockClear();
+    await actions.removeProject(section({ notes: [note("n1")] }));
+    expect(mocked(dialogs.confirmAction).mock.calls[0]?.[1]).toContain("Its note is deleted for good.");
+    mocked(dialogs.confirmAction).mockClear();
+    await actions.removeProject(section());
+    expect(mocked(dialogs.confirmAction).mock.calls[0]?.[1]).not.toContain("deleted for good");
+  });
+
+  test("remove project keeps drafts when declined", async () => {
+    mocked(dialogs.confirmAction).mockResolvedValue(false);
+    await actions.removeProject(section({ notes: [row({ kind: "note", id: "n1" })] }));
+    expect(discard).not.toHaveBeenCalled();
   });
 });

@@ -14,6 +14,10 @@ export function projectMenu(): MenuEntry[] {
   return [item("rename", "Rename…"), item("changeFolder", "Change Folder…"), item("remove", "Remove…")];
 }
 
+export function noteMenu(): MenuEntry[] {
+  return [item("rename", "Rename…"), item("delete", "Delete…")];
+}
+
 export function commandMenu(row: Row, opts: { folderMissing: boolean }): MenuEntry[] {
   const state = row.state.state;
   const running = state === "running";

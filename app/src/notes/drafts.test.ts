@@ -1,7 +1,7 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import { api } from "../ipc";
 import { banner } from "../state";
-import { draftOf, discard, edit, flush, resetDrafts, SAVE_DELAY_MS, unsaved } from "./drafts";
+import { draftOf, discard, edit, flush, flushAndReport, resetDrafts, retitle, SAVE_DELAY_MS, unsaved } from "./drafts";
 
 vi.mock("../ipc", () => ({ api: { writeNote: vi.fn() } }));
 
@@ -130,5 +130,35 @@ describe("drafts", () => {
     edit(n, "a");
     expect(await flush()).toEqual([{ id: n.id, name: "Todo", error: "disk full" }]);
     expect(writeNote).toHaveBeenCalledTimes(1);
+  });
+
+  it("retitle makes later failures use the current name", async () => {
+    writeNote.mockRejectedValue(new Error("disk full"));
+    edit(n, "a");
+    retitle({ ...n, name: "New" });
+    const failures = await flush();
+    expect(failures.map((f) => f.name)).toEqual(["New"]);
+  });
+
+  it("retitle ignores a note with no unsaved text", () => {
+    retitle({ ...n, name: "New" });
+    expect(unsaved.value.size).toBe(0);
+  });
+
+  it("flushAndReport puts each failure in the banner", async () => {
+    writeNote.mockRejectedValue(new Error("disk full"));
+    edit(n, "a");
+    edit(m, "b");
+    await flushAndReport();
+    expect(banner.value).toEqual({
+      kind: "error",
+      text: "Couldn't save Todo: disk full\nCouldn't save Ideas: disk full",
+    });
+  });
+
+  it("flushAndReport leaves the banner alone when everything saved", async () => {
+    edit(n, "a");
+    await flushAndReport();
+    expect(banner.value).toBeNull();
   });
 });

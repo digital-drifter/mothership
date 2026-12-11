@@ -11,3 +11,5 @@ export const sidebar = signal<SidebarModel | null>(null);
 export const selected = signal<string | null>(null);
 export const connection = signal<ConnectionState>({ state: "connecting", message: "" });
 export const banner = signal<BannerMessage | null>(null);
+/** The note id whose editor should take focus once it is shown (set after creating a note). */
+export const focusNote = signal<string | null>(null);

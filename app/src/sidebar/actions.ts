@@ -1,6 +1,7 @@
 import { confirmAction, customAgent, editCommand as commandForm, pickFolder, promptText } from "../dialogs";
 import { type AgentSetting, api, type ProjectSection, type Row } from "../ipc";
-import { banner, selected } from "../state";
+import { discard } from "../notes/drafts";
+import { banner, focusNote, selected } from "../state";
 
 const RUNNING_WARNING = "Its process is still running and will be ended.";
 
@@ -53,8 +54,12 @@ export function changeFolder(section: ProjectSection): Promise<void> {
 export function removeProject(section: ProjectSection): Promise<void> {
   return guarded(async () => {
     const note = "The folder on disk is not touched.";
-    const detail = runningSessionCount(section) > 0 ? `${note} ${RUNNING_WARNING}` : note;
-    if (await confirmAction(`Remove ${section.name}?`, detail, "Remove")) {
+    const count = section.notes.length;
+    const parts = [note];
+    if (runningSessionCount(section) > 0) parts.push(RUNNING_WARNING);
+    if (count > 0) parts.push(count === 1 ? "Its note is deleted for good." : `Its ${count} notes are deleted for good.`);
+    if (await confirmAction(`Remove ${section.name}?`, parts.join(" "), "Remove")) {
+      for (const n of section.notes) discard(n.id);
       await api.removeProject(section.slug);
     }
   });
@@ -156,6 +161,44 @@ export function newTerminal(section: ProjectSection): Promise<void> {
   return guarded(async () => {
     selected.value = await api.newTerminal(section.slug);
   });
+}
+
+export function newNote(section: ProjectSection): Promise<void> {
+  return guarded(async () => {
+    const name = await promptText({ title: "New Note", label: "Name", confirm: "Create" });
+    if (!name) return;
+    const id = await api.addNote(section.slug, name);
+    selected.value = id;
+    focusNote.value = id;
+  });
+}
+
+export function renameNote(section: ProjectSection, row: Row): Promise<void> {
+  return guarded(async () => {
+    const name = await promptText({ title: "Rename", label: "Name", value: row.name, confirm: "Rename" });
+    if (name) await api.renameNote(section.slug, row.id, name);
+  });
+}
+
+export function deleteNote(section: ProjectSection, row: Row): Promise<void> {
+  return guarded(async () => {
+    if (!(await confirmAction(`Delete ${row.name}?`, "The note's text is deleted for good.", "Delete"))) return;
+    discard(row.id);
+    if (selected.value === row.id) selected.value = null;
+    await api.deleteNote(section.slug, row.id);
+  });
+}
+
+/** Menu action ids for note rows. */
+export function runNoteAction(id: string, section: ProjectSection, row: Row): Promise<void> {
+  switch (id) {
+    case "rename":
+      return renameNote(section, row);
+    case "delete":
+      return deleteNote(section, row);
+    default:
+      return Promise.resolve();
+  }
 }
 
 /** Menu action ids for command rows (see menus.ts). */

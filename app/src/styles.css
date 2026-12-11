@@ -160,6 +160,46 @@ body {
   min-height: 0;
 }
 
+.notes-root {
+  position: absolute;
+  inset: 0;
+  background: Canvas;
+}
+
+.notes-root[hidden] {
+  display: none;
+}
+
+.note-editor {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 8px;
+  border: none;
+  outline: none;
+  resize: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: ui-monospace, "SF Mono", Menlo, "Cascadia Mono", Consolas, "Liberation Mono", monospace;
+  font-size: 13px;
+  color: light-dark(#1e1e1e, #e6e6e6);
+  background: light-dark(#ffffff, #1e1e1e);
+  caret-color: light-dark(#1e1e1e, #e6e6e6);
+}
+
+.row-unsaved .row-name::after {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: GrayText;
+  vertical-align: middle;
+}
+
 .term-root {
   display: flex;
   flex-direction: column;

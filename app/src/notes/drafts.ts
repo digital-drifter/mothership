@@ -92,6 +92,12 @@ export function edit(note: NoteRef, text: string): void {
   publish();
 }
 
+/** Makes later failure messages for a note's unsaved text use its current name. */
+export function retitle(note: NoteRef): void {
+  const draft = drafts.get(note.id);
+  if (draft) draft.note = note;
+}
+
 /** The unsaved text of a note, if any. */
 export function draftOf(id: string): string | undefined {
   return drafts.get(id)?.text;
@@ -117,6 +123,17 @@ export async function flush(): Promise<SaveFailure[]> {
     );
   }
   return [...failures.values()];
+}
+
+/** `flush`, with any failures put in the banner, one line each. */
+export async function flushAndReport(): Promise<void> {
+  const failures = await flush();
+  if (failures.length > 0) {
+    banner.value = {
+      kind: "error",
+      text: failures.map((f) => `Couldn't save ${f.name}: ${f.error}`).join("\n"),
+    };
+  }
 }
 
 /** Forgets a note's unsaved text and timer (it was deleted). */

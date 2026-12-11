@@ -9,7 +9,7 @@ function showProject(n: number): void {
   const project = sidebar.value?.projects[n - 1];
   if (!project) return;
   revealProject(project.slug);
-  const first = [...project.agents, ...project.commands, ...project.terminals][0];
+  const first = [...project.agents, ...project.commands, ...project.terminals, ...project.notes][0];
   if (first) selected.value = first.id;
 }
 

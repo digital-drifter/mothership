@@ -1,13 +1,16 @@
 import { effect } from "@preact/signals-core";
 import { api, type ItemKind, type ProjectSection, type Row, type SidebarModel } from "../ipc";
+import { unsaved } from "../notes/drafts";
 import { banner, selected, sidebar } from "../state";
 import {
   addProject,
   newAgent,
   newCommand,
   newCustomAgent,
+  newNote,
   newTerminal,
   runCommandAction,
+  runNoteAction,
   runProjectAction,
   runSessionAction,
   startCommand,
@@ -15,7 +18,7 @@ import {
 } from "./actions";
 import type Sortable from "sortablejs";
 import { applyOverride, isDragging, makeSortable } from "./drag";
-import { agentPlusMenu, commandMenu, type MenuEntry, popup, projectMenu, sessionMenu } from "./menus";
+import { agentPlusMenu, commandMenu, type MenuEntry, noteMenu, popup, projectMenu, sessionMenu } from "./menus";
 import { attachTreeKeys, syncTabindex } from "./tree-keys";
 
 export { runningSessionCount } from "./actions";
@@ -59,10 +62,11 @@ export function reconcileRows<T extends { id: string }>(
   });
 }
 
-const GROUPS: { kind: ItemKind; key: "agents" | "commands" | "terminals"; title: string; add: string }[] = [
+const GROUPS: { kind: ItemKind; key: "agents" | "commands" | "terminals" | "notes"; title: string; add: string }[] = [
   { kind: "agent", key: "agents", title: "Agents", add: "New agent" },
   { kind: "command", key: "commands", title: "Commands", add: "New command" },
   { kind: "terminal", key: "terminals", title: "Terminals", add: "New terminal" },
+  { kind: "note", key: "notes", title: "Notes", add: "New note" },
 ];
 
 function foldedSlugs(): Set<string> {
@@ -129,7 +133,8 @@ function makeRow(row: Row, withAction = true): HTMLElement {
   main.setAttribute("role", "treeitem");
   main.setAttribute("tabindex", "-1");
   main.setAttribute("aria-selected", "false");
-  main.append(el("span", "status"), el("span", "row-name"), el("span", "row-detail"));
+  if (row.kind !== "note") main.append(el("span", "status"));
+  main.append(el("span", "row-name"), el("span", "row-detail"));
   li.append(main);
   if (row.kind === "command" && withAction) {
     const action = el("button", "row-action");
@@ -139,20 +144,34 @@ function makeRow(row: Row, withAction = true): HTMLElement {
   return li;
 }
 
+/** Flags a note row whose text isn't on disk yet. */
+function markUnsaved(main: HTMLElement): void {
+  const id = main.parentElement?.dataset.id;
+  const on = id !== undefined && unsaved.peek().has(id);
+  main.classList.toggle("row-unsaved", on);
+  if (on) main.setAttribute("aria-label", `${main.querySelector(".row-name")?.textContent ?? ""}, unsaved`);
+  else main.removeAttribute("aria-label");
+}
+
 function updateRow(li: HTMLElement, row: Row): void {
   const main = li.querySelector<HTMLElement>(".row");
   const status = li.querySelector<HTMLElement>(".status");
   const name = li.querySelector<HTMLElement>(".row-name");
   const detail = li.querySelector<HTMLElement>(".row-detail");
-  if (!main || !status || !name || !detail) return;
+  if (!main || !name || !detail) return;
+  name.textContent = row.name;
+  main.dataset.kind = row.kind;
+  if (row.kind === "note") {
+    markUnsaved(main);
+    return;
+  }
+  if (!status) return;
   const { cls, label } = statusOf(row);
   status.className = `status ${cls}`;
   status.setAttribute("role", "img");
   status.setAttribute("aria-label", label);
   status.title = label;
-  name.textContent = row.name;
   detail.textContent = row.state.state === "exited" && !row.busy ? label : "";
-  main.dataset.kind = row.kind;
   const action = li.querySelector<HTMLButtonElement>(".row-action");
   if (action) {
     const running = row.state.state === "running";
@@ -252,7 +271,9 @@ function updateProject(details: HTMLElement, project: ProjectSection): void {
   }
   // A project whose folder is missing can't start sessions.
   for (const button of details.querySelectorAll<HTMLButtonElement>(".group-add, .row-action")) {
-    const disabled = project.folderMissing && (button.classList.contains("group-add") || button.dataset.action === "start");
+    const disabled =
+      project.folderMissing &&
+      ((button.classList.contains("group-add") && button.dataset.kind !== "note") || button.dataset.action === "start");
     if (button.disabled !== disabled) button.disabled = disabled;
   }
 }
@@ -264,7 +285,7 @@ function showError(error: unknown): void {
 }
 
 function allRows(model: SidebarModel): Row[] {
-  return [...model.projects.flatMap((p) => [...p.agents, ...p.commands, ...p.terminals]), ...model.other];
+  return [...model.projects.flatMap((p) => [...p.agents, ...p.commands, ...p.terminals, ...p.notes]), ...model.other];
 }
 
 export function mountSidebar(root: HTMLElement): void {
@@ -332,6 +353,10 @@ export function mountSidebar(root: HTMLElement): void {
     void selected.value;
     applySelection();
   });
+  effect(() => {
+    void unsaved.value;
+    for (const main of tree.querySelectorAll<HTMLElement>('.row[data-kind="note"]')) markUnsaved(main);
+  });
 
   const sectionFor = (node: HTMLElement): ProjectSection | null => {
     const slug = node.closest<HTMLElement>("details.project")?.dataset.id;
@@ -358,7 +383,10 @@ export function mountSidebar(root: HTMLElement): void {
       const li = item.closest<HTMLElement>(".row-item");
       const row = li ? rowFor(li) : null;
       if (!row) return;
-      if (row.kind === "command" && section) {
+      if (row.kind === "note" && section) {
+        entries = noteMenu();
+        onPick = (id) => void runNoteAction(id, section, row);
+      } else if (row.kind === "command" && section) {
         entries = commandMenu(row, { folderMissing: section.folderMissing });
         onPick = (id) => void runCommandAction(id, section, row);
       } else {
@@ -382,6 +410,7 @@ export function mountSidebar(root: HTMLElement): void {
     const kind = button.dataset.kind;
     if (kind === "command") return void newCommand(section);
     if (kind === "terminal") return void newTerminal(section);
+    if (kind === "note") return void newNote(section);
     try {
       const { agents } = await api.getSettings();
       await popup(agentPlusMenu(agents), (id) => {

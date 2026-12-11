@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
 import type { AgentSetting, Row } from "../ipc";
-import { agentPlusMenu, commandMenu, projectMenu, sessionMenu } from "./menus";
+import { agentPlusMenu, commandMenu, noteMenu, projectMenu, sessionMenu } from "./menus";
 
 function row(over: Partial<Row> = {}): Row {
   return {
@@ -20,6 +20,13 @@ const labels = (items: { kind: string; label?: string }[]): (string | undefined)
 describe("menu descriptors", () => {
   test("project menu", () => {
     expect(labels(projectMenu())).toEqual(["Rename…", "Change Folder…", "Remove…"]);
+  });
+
+  test("note menu", () => {
+    expect(noteMenu()).toEqual([
+      { kind: "item", id: "rename", label: "Rename…", enabled: true },
+      { kind: "item", id: "delete", label: "Delete…", enabled: true },
+    ]);
   });
 
   test("command menu enables Start when stopped and Stop when running", () => {

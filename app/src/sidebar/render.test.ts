@@ -210,7 +210,9 @@ describe("sidebar model changes", () => {
     const { root, sidebar } = await setup();
     sidebar.value = { projects: [project({ folderMissing: true })], other: [] };
     expect(root.querySelector<HTMLButtonElement>(".row-action")?.disabled).toBe(true);
-    for (const b of root.querySelectorAll<HTMLButtonElement>(".group-add")) expect(b.disabled).toBe(true);
+    for (const b of root.querySelectorAll<HTMLButtonElement>(".group-add:not([data-kind='note'])")) {
+      expect(b.disabled).toBe(true);
+    }
     sidebar.value = {
       projects: [
         project({
@@ -237,6 +239,64 @@ describe("sidebar model changes", () => {
     observer.observe(name as Node, { childList: true, characterData: true, subtree: true });
     sidebar.value = { projects: [project({ slug: "r", agents: [] })], other: [] };
     expect(observer.takeRecords()).toHaveLength(0);
+  });
+});
+
+describe("notes group", () => {
+  async function setup(over: Partial<ProjectSection> = {}): Promise<HTMLElement> {
+    const { mountSidebar } = await import("./render");
+    const state = await import("../state");
+    const root = document.createElement("div");
+    document.body.append(root);
+    mountSidebar(root);
+    state.sidebar.value = {
+      projects: [
+        {
+          slug: "n",
+          name: "N",
+          path: "/n",
+          folderMissing: false,
+          agents: [],
+          commands: [],
+          terminals: [],
+          notes: [row("ms-n-note-1", { kind: "note", name: "Ideas", state: { state: "notStarted" } })],
+          ...over,
+        },
+      ],
+      other: [],
+    };
+    return root;
+  }
+
+  test("a Notes group follows Terminals and its rows have no status or action", async () => {
+    const root = await setup();
+    const titles = [...root.querySelectorAll("details.project .group-title")].map((t) => t.textContent);
+    expect(titles).toEqual(["Agents", "Commands", "Terminals", "Notes"]);
+    const li = root.querySelector('[data-id="ms-n-note-1"]') as HTMLElement;
+    expect(li.querySelector(".row-name")?.textContent).toBe("Ideas");
+    expect(li.querySelector(".status")).toBeNull();
+    expect(li.querySelector(".row-action")).toBeNull();
+    expect(root.querySelector('button[aria-label="New note"]')).not.toBeNull();
+  });
+
+  test("the Notes add button stays enabled when the folder is missing", async () => {
+    const root = await setup({ folderMissing: true });
+    expect(root.querySelector<HTMLButtonElement>('.group-add[data-kind="note"]')?.disabled).toBe(false);
+    expect(root.querySelector<HTMLButtonElement>('.group-add[data-kind="agent"]')?.disabled).toBe(true);
+  });
+
+  test("a note with unsaved text is marked", async () => {
+    const root = await setup();
+    const { edit } = await import("../notes/drafts");
+    const { resetDrafts } = await import("../notes/drafts");
+    const main = root.querySelector('[data-id="ms-n-note-1"] .row') as HTMLElement;
+    expect(main.classList.contains("row-unsaved")).toBe(false);
+    edit({ id: "ms-n-note-1", project: "n", name: "Ideas" }, "x");
+    expect(main.classList.contains("row-unsaved")).toBe(true);
+    expect(main.getAttribute("aria-label")).toBe("Ideas, unsaved");
+    resetDrafts();
+    expect(main.classList.contains("row-unsaved")).toBe(false);
+    expect(main.hasAttribute("aria-label")).toBe(false);
   });
 });
 
