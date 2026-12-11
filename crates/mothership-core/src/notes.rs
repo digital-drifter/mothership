@@ -434,20 +434,20 @@ mod tests {
         assert_eq!(f.notes.read("p", &id).unwrap(), "kept");
     }
 
-    #[cfg(unix)]
     #[test]
     fn read_refuses_invalid_utf8() {
         let f = one_note();
         let file = f.dir.join("p").join("abc123.txt");
         std::fs::create_dir_all(file.parent().unwrap()).unwrap();
         std::fs::write(&file, [0xff, 0xfe]).unwrap();
-        assert!(matches!(
-            f.notes.read("p", &row("abc123")),
-            Err(AppError::Invalid(_))
-        ));
+        match f.notes.read("p", &row("abc123")) {
+            Err(AppError::Invalid(message)) => assert!(message.contains("abc123.txt")),
+            other => panic!("expected Invalid, got {other:?}"),
+        }
         assert_eq!(std::fs::read(&file).unwrap(), [0xff, 0xfe]);
     }
 
+    #[cfg(unix)]
     #[test]
     fn files_are_private() {
         use std::os::unix::fs::PermissionsExt;
