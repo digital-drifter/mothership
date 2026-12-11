@@ -4,7 +4,6 @@ vi.mock("./ipc", () => ({ api: { openSettings: vi.fn(), stopAllAndQuit: vi.fn() 
 vi.mock("./dialogs", () => ({ confirmAction: vi.fn() }));
 vi.mock("./notes/quit", () => ({ saveBeforeQuit: vi.fn() }));
 vi.mock("./sidebar/actions", () => ({ addProject: vi.fn() }));
-vi.mock("./sidebar/render", () => ({ revealProject: vi.fn() }));
 
 import { confirmAction } from "./dialogs";
 import { api } from "./ipc";
@@ -12,8 +11,7 @@ import type { ProjectSection, SidebarModel } from "./ipc";
 import { handleMenu } from "./menu";
 import { saveBeforeQuit } from "./notes/quit";
 import { addProject } from "./sidebar/actions";
-import { revealProject } from "./sidebar/render";
-import { banner, selected, sidebar } from "./state";
+import { activeProject, banner, selected, sidebar } from "./state";
 
 function project(slug: string, ids: string[]): ProjectSection {
   return {
@@ -40,6 +38,8 @@ beforeEach(() => {
   vi.mocked(saveBeforeQuit).mockResolvedValue(true);
   banner.value = null;
   selected.value = null;
+  activeProject.value = null;
+  localStorage.clear();
   const model: SidebarModel = { projects: [project("a", ["a-1", "a-2"]), project("b", [])], other: [] };
   sidebar.value = model;
 });
@@ -79,22 +79,22 @@ describe("handleMenu", () => {
     expect(api.stopAllAndQuit).not.toHaveBeenCalled();
   });
 
-  test("testProjectSelectsItsFirstRowAndUnfolds", async () => {
+  test("testProjectBecomesActiveAndSelectsItsFirstRow", async () => {
     await handleMenu("project_1");
     expect(selected.value).toBe("a-1");
-    expect(revealProject).toHaveBeenCalledWith("a");
+    expect(activeProject.value).toBe("a");
   });
 
-  test("testProjectWithoutRowsOnlyUnfolds", async () => {
-    selected.value = "keep";
+  test("testProjectWithoutRowsBecomesActiveAndClearsTheSelection", async () => {
+    selected.value = "a-1";
     await handleMenu("project_2");
-    expect(selected.value).toBe("keep");
-    expect(revealProject).toHaveBeenCalledWith("b");
+    expect(activeProject.value).toBe("b");
+    expect(selected.value).toBeNull();
   });
 
   test("testMissingProjectIsIgnored", async () => {
     await handleMenu("project_7");
-    expect(revealProject).not.toHaveBeenCalled();
+    expect(activeProject.value).toBeNull();
   });
 
   test("testStopAllAsksThenQuits", async () => {

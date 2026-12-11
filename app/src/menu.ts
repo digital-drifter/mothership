@@ -1,17 +1,15 @@
 import { confirmAction } from "./dialogs";
 import { api } from "./ipc";
 import { saveBeforeQuit } from "./notes/quit";
+import { setActiveProject } from "./project";
 import { addProject } from "./sidebar/actions";
-import { revealProject } from "./sidebar/render";
-import { banner, selected, sidebar } from "./state";
+import { banner, sidebar } from "./state";
 
-/** Selects the first row of the Nth project and unfolds it; an empty project is only unfolded. */
+/** Makes the Nth project active, selecting its remembered row or its first. */
 function showProject(n: number): void {
   const project = sidebar.value?.projects[n - 1];
   if (!project) return;
-  revealProject(project.slug);
-  const first = [...project.agents, ...project.commands, ...project.terminals, ...project.notes][0];
-  if (first) selected.value = first.id;
+  setActiveProject(project.slug);
 }
 
 async function stopAllAndQuit(): Promise<void> {
