@@ -1,5 +1,7 @@
 import { api } from "./ipc";
+import "./tokens.css";
 import "./styles.css";
+import { applyPlatformClass } from "./platform";
 
 function message(e: unknown): string {
   return typeof e === "string" ? e : e instanceof Error ? e.message : JSON.stringify(e);
@@ -44,6 +46,8 @@ export async function renderSettings(root: HTMLElement): Promise<void> {
     error.hidden = false;
   }
 }
+
+applyPlatformClass(document.documentElement, navigator.userAgent);
 
 const settingsRoot = document.getElementById("settings");
 if (settingsRoot) {

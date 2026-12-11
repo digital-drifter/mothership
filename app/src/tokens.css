@@ -1,0 +1,46 @@
+@import "@fontsource-variable/geist/index.css";
+@import "@fontsource/jetbrains-mono/400.css";
+@import "@fontsource/jetbrains-mono/500.css";
+@import "@fontsource/jetbrains-mono/700.css";
+
+:root {
+  color-scheme: light dark;
+
+  --bg: light-dark(#fbfaf8, #191817);
+  --bg-rail: light-dark(#e9e6e1, #0f0e0d);
+  --bg-side: light-dark(#f3f1ed, #141312);
+  --border: light-dark(#e2dfd9, #2a2826);
+  --text: light-dark(#26231f, #ebe8e3);
+  --muted: light-dark(#6f6a62, #99948c);
+  --tile: light-dark(#dcd8d1, #262422);
+  --tile-text: light-dark(#4d4943, #b5b0a8);
+  --row-selected: light-dark(#ffffff, #2a2826);
+  --row-selected-shadow: light-dark(0 1px 2px rgb(0 0 0 / 8%), none);
+  --hover: light-dark(#ece9e4, #262422);
+  --green: light-dark(oklch(0.62 0.16 150), oklch(0.78 0.15 150));
+  --green-text: light-dark(oklch(0.45 0.13 150), oklch(0.78 0.15 150));
+  --warn: light-dark(oklch(0.5 0.12 70), oklch(0.82 0.14 85));
+  --focus: light-dark(#26231f, #ebe8e3);
+
+  --font-ui: "Geist Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, "Cascadia Mono", Consolas, monospace;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font: 13px/1.4 var(--font-ui);
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}

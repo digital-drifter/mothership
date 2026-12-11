@@ -1,4 +1,6 @@
+import "./tokens.css";
 import "./styles.css";
+import { applyPlatformClass } from "./platform";
 import { mountBanner } from "./banner";
 import { handleMenu } from "./menu";
 import { api, on } from "./ipc";
@@ -73,6 +75,8 @@ async function start(appRoot: HTMLElement): Promise<void> {
     banner.value = { kind: "error", text: String(error) };
   }
 }
+
+applyPlatformClass(document.documentElement, navigator.userAgent);
 
 const appRoot = document.getElementById("app");
 if (appRoot && "__TAURI_INTERNALS__" in window) {

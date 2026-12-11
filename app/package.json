@@ -13,6 +13,8 @@
     "app:build": "npm run prepare-msd -- release && tauri build"
   },
   "dependencies": {
+    "@fontsource-variable/geist": "^5.3.1",
+    "@fontsource/jetbrains-mono": "^5.3.1",
     "@preact/signals-core": "^1.14.5",
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-dialog": "^2.9.0",
