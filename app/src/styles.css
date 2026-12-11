@@ -144,7 +144,6 @@
 
 #detail {
   position: relative;
-  flex: 1;
   min-width: 0;
   min-height: 0;
 }
@@ -231,8 +230,14 @@
 
 #app {
   display: grid;
-  grid-template-columns: 60px 224px minmax(0, 1fr);
+  grid-template-columns: 72px 224px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   height: 100%;
+}
+
+#palette-root {
+  position: fixed;
+  inset: 0 auto auto 0;
 }
 
 #rail {
@@ -290,6 +295,10 @@
   right: 0;
   bottom: 0;
   width: min(348px, 100%);
+}
+
+#deck:not(.open) {
+  pointer-events: none;
 }
 
 .sidebar-tree {

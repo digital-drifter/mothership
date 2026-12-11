@@ -10,6 +10,10 @@ describe("buildShell", () => {
     expect(shell.banner.previousElementSibling).toBe(shell.header);
     expect(shell.deck.parentElement).toBe(shell.detail.parentElement);
     expect(shell.rail.getAttribute("aria-label")).toBe("Projects");
+    const stage = shell.detail.parentElement;
+    expect(stage?.id).toBe("stage");
+    expect(shell.deck.parentElement).toBe(stage);
+    expect(stage?.parentElement?.id).toBe("main");
   });
 
   test("the rail's top strip and the header are window drag regions", () => {
