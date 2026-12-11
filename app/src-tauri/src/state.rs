@@ -7,6 +7,7 @@ use std::sync::{Arc, Mutex, MutexGuard, RwLock};
 use mothership_core::config::{CommandConfig, ConfigStore};
 use mothership_core::error::AppError;
 use mothership_core::manager::SessionManager;
+use mothership_core::notes::Notes;
 use mothership_core::sidebar::SidebarModel;
 use serde::Serialize;
 use tauri::async_runtime::JoinHandle;
@@ -58,6 +59,8 @@ impl ConnectionStatus {
 
 pub struct AppState {
     pub store: Arc<Mutex<ConfigStore>>,
+    /// Project notes: they need the settings file and the notes folder, never the daemon.
+    pub notes: Notes,
     /// `None` until the first successful connect: the manager needs a daemon client.
     pub manager: RwLock<Option<Arc<SessionManager>>>,
     pub home: PathBuf,
@@ -108,9 +111,11 @@ pub fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 impl AppState {
-    pub fn new(store: ConfigStore, home: PathBuf, load_error: bool) -> Self {
+    pub fn new(store: ConfigStore, home: PathBuf, load_error: bool, notes_dir: PathBuf) -> Self {
+        let store = Arc::new(Mutex::new(store));
         AppState {
-            store: Arc::new(Mutex::new(store)),
+            notes: Notes::new(store.clone(), notes_dir),
+            store,
             manager: RwLock::new(None),
             home,
             msd_path: Mutex::new(None),
@@ -172,7 +177,7 @@ impl AppState {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mothership_core::config::MothershipConfig;
+    use mothership_core::config::{MothershipConfig, ProjectConfig};
 
     #[test]
     fn autostart_is_taken_once_per_run() {
@@ -180,9 +185,36 @@ mod tests {
             ConfigStore::open(PathBuf::from("unused.json"), MothershipConfig::empty()),
             PathBuf::from("/home"),
             false,
+            PathBuf::from("unused-notes"),
         );
         assert!(state.take_autostart());
         assert!(!state.take_autostart());
+    }
+
+    #[test]
+    fn notes_work_without_a_manager() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut config = MothershipConfig::empty();
+        config.projects.push(ProjectConfig {
+            slug: "p".into(),
+            name: "P".into(),
+            path: "/tmp".into(),
+            commands: vec![],
+            agent_order: vec![],
+            terminal_order: vec![],
+            notes: vec![],
+            tools: vec![],
+        });
+        let state = AppState::new(
+            ConfigStore::open(tmp.path().join("projects.json"), config),
+            PathBuf::from("/home"),
+            false,
+            tmp.path().join("notes"),
+        );
+        let row = state.notes.add("p", "Ideas").unwrap();
+        state.notes.write("p", &row, "hello").unwrap();
+        assert_eq!(state.notes.read("p", &row).unwrap(), "hello");
+        assert!(matches!(state.manager(), Err(AppError::Disconnected)));
     }
 
     #[test]

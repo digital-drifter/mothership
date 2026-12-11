@@ -237,7 +237,12 @@ pub fn run() {
             let home = app.path().home_dir()?;
             let (store, outcome, error, load_error) =
                 open_config(&config_dir.join("projects.json"), &home);
-            app.manage(AppState::new(store, home, load_error));
+            app.manage(AppState::new(
+                store,
+                home,
+                load_error,
+                config_dir.join("notes"),
+            ));
             if matches!(outcome, ImportOutcome::Imported { .. }) {
                 // Imported commands start next time, not now.
                 app.state::<AppState>()
@@ -319,6 +324,12 @@ pub fn run() {
             commands::new_custom_agent,
             commands::new_terminal,
             commands::reorder,
+            commands::add_note,
+            commands::rename_note,
+            commands::delete_note,
+            commands::read_note,
+            commands::write_note,
+            commands::quit,
             commands::reconnect,
             commands::restart_daemon,
             commands::stop_all_and_quit,

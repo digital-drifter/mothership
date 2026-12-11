@@ -103,6 +103,7 @@ pub async fn change_project_folder(
 #[tauri::command]
 pub async fn remove_project(state: State<'_, AppState>, slug: String) -> Result<(), AppError> {
     state.manager()?.remove_project(&slug).await?;
+    state.notes.remove_project_files(&slug);
     state.notify_refresh();
     Ok(())
 }
@@ -255,8 +256,72 @@ pub async fn reorder(
     kind: ItemKind,
     ids: Vec<String>,
 ) -> Result<(), AppError> {
-    state.manager()?.reorder(&project, kind, &ids)?;
+    if kind == ItemKind::Note {
+        state.notes.reorder(&project, &ids)?;
+    } else {
+        state.manager()?.reorder(&project, kind, &ids)?;
+    }
     state.notify_refresh();
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn add_note(
+    state: State<'_, AppState>,
+    project: String,
+    name: String,
+) -> Result<String, AppError> {
+    let row = state.notes.add(&project, &name)?;
+    state.notify_refresh();
+    Ok(row)
+}
+
+#[tauri::command]
+pub async fn rename_note(
+    state: State<'_, AppState>,
+    project: String,
+    note: String,
+    name: String,
+) -> Result<(), AppError> {
+    state.notes.rename(&project, &note, &name)?;
+    state.notify_refresh();
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn delete_note(
+    state: State<'_, AppState>,
+    project: String,
+    note: String,
+) -> Result<(), AppError> {
+    state.notes.delete(&project, &note)?;
+    state.notify_refresh();
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn read_note(
+    state: State<'_, AppState>,
+    project: String,
+    note: String,
+) -> Result<String, AppError> {
+    state.notes.read(&project, &note)
+}
+
+#[tauri::command]
+pub async fn write_note(
+    state: State<'_, AppState>,
+    project: String,
+    note: String,
+    text: String,
+) -> Result<(), AppError> {
+    state.notes.write(&project, &note, &text)
+}
+
+/// Quits right away, without stopping the sessions.
+#[tauri::command]
+pub async fn quit(app: AppHandle) -> Result<(), AppError> {
+    app.exit(0);
     Ok(())
 }
 
