@@ -72,6 +72,18 @@ function reportError(error: unknown): void {
   banner.value = { kind: "error", text: String(error) };
 }
 
+/**
+ * Opens a hyperlink a program printed with OSC 8. Its text can hide where it really goes, so the
+ * real address is confirmed first. xterm.js's own handler would call `window.open`, which does
+ * nothing in the app's webview.
+ */
+async function openHyperlink(uri: string): Promise<void> {
+  if (!/^https?:\/\//i.test(uri)) {
+    throw new Error(`Only http and https links can be opened: ${uri}`);
+  }
+  if (await confirmAction("Open Link", uri, "Open")) await openUrl(uri);
+}
+
 export function mountTerminal(root: HTMLElement): TerminalView {
   const host = document.createElement("div");
   host.className = "term-host";
@@ -95,6 +107,11 @@ export function mountTerminal(root: HTMLElement): TerminalView {
       'ui-monospace, "SF Mono", Menlo, "Cascadia Mono", Consolas, "Liberation Mono", monospace',
     fontSize: 13,
     theme: themeFor(dark?.matches ?? false),
+    linkHandler: {
+      activate: (_event, uri) => {
+        openHyperlink(uri).catch(reportError);
+      },
+    },
   });
   const fit = new FitAddon();
   term.loadAddon(fit);

@@ -67,6 +67,42 @@ describe("notes view", () => {
     expect(draftOf(a.id)).toBe("hello");
   });
 
+  it("Tab inserts a tab at the cursor instead of leaving the editor", async () => {
+    readNote.mockResolvedValue("");
+    view.show(a);
+    await vi.advanceTimersByTimeAsync(0);
+    type("ab");
+    area().setSelectionRange(1, 1);
+    const event = new KeyboardEvent("keydown", { key: "Tab", cancelable: true });
+    area().dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    expect(area().value).toBe("a\tb");
+    expect(area().selectionStart).toBe(2);
+    expect(draftOf(a.id)).toBe("a\tb");
+  });
+
+  it("Shift+Tab and modified Tab still move focus out", async () => {
+    readNote.mockResolvedValue("");
+    view.show(a);
+    await vi.advanceTimersByTimeAsync(0);
+    type("ab");
+    for (const init of [{ shiftKey: true }, { ctrlKey: true }, { altKey: true }, { metaKey: true }]) {
+      const event = new KeyboardEvent("keydown", { key: "Tab", cancelable: true, ...init });
+      area().dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(false);
+    }
+    expect(area().value).toBe("ab");
+  });
+
+  it("Tab does nothing to a note that is still loading", () => {
+    readNote.mockReturnValue(deferred<string>().promise);
+    view.show(a);
+    const event = new KeyboardEvent("keydown", { key: "Tab", cancelable: true });
+    area().dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
+    expect(area().value).toBe("");
+  });
+
   it("drops a stale load", async () => {
     const first = deferred<string>();
     readNote.mockReturnValueOnce(first.promise).mockResolvedValueOnce("fresh");

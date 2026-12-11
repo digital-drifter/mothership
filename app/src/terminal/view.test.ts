@@ -51,11 +51,12 @@ const mocks = vi.hoisted(() => {
     FakeTerminal,
     fitSize: { cols: 80, rows: 24 },
     confirmAction: vi.fn(async () => true),
+    openUrl: vi.fn(async (_url: string): Promise<void> => undefined),
   };
 });
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.invoke, Channel: mocks.FakeChannel }));
-vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: vi.fn() }));
+vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: mocks.openUrl }));
 vi.mock("@xterm/xterm", () => ({ Terminal: mocks.FakeTerminal }));
 vi.mock("@xterm/addon-fit", () => ({
   FitAddon: class {
@@ -75,7 +76,7 @@ vi.mock("@xterm/addon-webgl", () => ({
 }));
 vi.mock("../dialogs", () => ({ confirmAction: mocks.confirmAction }));
 
-import { connection } from "../state";
+import { banner, connection } from "../state";
 import { decodeFrame } from "./frames";
 import { mountTerminal, overlayFor, type TerminalView } from "./view";
 
@@ -132,6 +133,9 @@ beforeEach(() => {
   );
   mocks.invoke.mockClear();
   mocks.confirmAction.mockClear();
+  mocks.confirmAction.mockResolvedValue(true);
+  mocks.openUrl.mockClear();
+  banner.value = null;
   mocks.FakeChannel.instances.length = 0;
   mocks.FakeTerminal.instances.length = 0;
   mocks.fitSize.cols = 80;
@@ -440,6 +444,40 @@ describe("terminal view", () => {
     expect(key({ key: "Enter", shiftKey: true, metaKey: true })).toBe(true);
     expect(key({ key: "A", shiftKey: true })).toBe(true);
     expect(calls("terminal_input")).toHaveLength(0);
+  });
+
+  it("opens an OSC 8 hyperlink in the browser after confirming its real address", async () => {
+    mount();
+    const handler = mocks.FakeTerminal.instances[0]?.options.linkHandler as {
+      activate: (event: MouseEvent, uri: string) => void;
+    };
+    handler.activate(new MouseEvent("click"), "https://example.com/a");
+    await flush();
+    expect(mocks.confirmAction).toHaveBeenCalledWith("Open Link", "https://example.com/a", "Open");
+    expect(mocks.openUrl).toHaveBeenCalledWith("https://example.com/a");
+  });
+
+  it("does not open an OSC 8 hyperlink when the dialog is cancelled", async () => {
+    mocks.confirmAction.mockResolvedValue(false);
+    mount();
+    const handler = mocks.FakeTerminal.instances[0]?.options.linkHandler as {
+      activate: (event: MouseEvent, uri: string) => void;
+    };
+    handler.activate(new MouseEvent("click"), "https://example.com/a");
+    await flush();
+    expect(mocks.openUrl).not.toHaveBeenCalled();
+  });
+
+  it("refuses an OSC 8 hyperlink that is not http(s), without asking", async () => {
+    mount();
+    const handler = mocks.FakeTerminal.instances[0]?.options.linkHandler as {
+      activate: (event: MouseEvent, uri: string) => void;
+    };
+    handler.activate(new MouseEvent("click"), "file:///etc/passwd");
+    await flush();
+    expect(mocks.confirmAction).not.toHaveBeenCalled();
+    expect(mocks.openUrl).not.toHaveBeenCalled();
+    expect(banner.value?.kind).toBe("error");
   });
 
   it("sends resize only when the size changed", async () => {

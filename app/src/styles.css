@@ -182,6 +182,7 @@ body {
   resize: none;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+  tab-size: 4;
   font-family: ui-monospace, "SF Mono", Menlo, "Cascadia Mono", Consolas, "Liberation Mono", monospace;
   font-size: 13px;
   color: light-dark(#1e1e1e, #e6e6e6);
@@ -201,6 +202,9 @@ body {
 }
 
 .term-root {
+  /* xterm.js gives its layers a z-index; keep them inside the terminal so they can't end up
+     above the note editor and take its clicks. */
+  isolation: isolate;
   display: flex;
   flex-direction: column;
   height: 100%;

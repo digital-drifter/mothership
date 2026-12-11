@@ -28,6 +28,20 @@ export function mountNotes(root: HTMLElement): NotesView {
   };
   area.addEventListener("input", onInput);
 
+  // Tab would move focus out of the editor and take the cursor with it; in a scratchpad it
+  // indents. Shift+Tab is left alone so the keyboard can still leave the editor.
+  const onKeyDown = (event: KeyboardEvent): void => {
+    const plainTab =
+      event.key === "Tab" && !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey;
+    if (!plainTab || area.readOnly || !shown) return;
+    event.preventDefault();
+    // execCommand keeps the edit in the undo history and fires `input` itself.
+    if (typeof document.execCommand === "function" && document.execCommand("insertText", false, "\t")) return;
+    area.setRangeText("\t", area.selectionStart, area.selectionEnd, "end");
+    onInput();
+  };
+  area.addEventListener("keydown", onKeyDown);
+
   function load(note: NoteRef, mine: number): void {
     api.readNote(note.project, note.id).then(
       (text) => {
@@ -79,6 +93,7 @@ export function mountNotes(root: HTMLElement): NotesView {
     },
     dispose(): void {
       area.removeEventListener("input", onInput);
+      area.removeEventListener("keydown", onKeyDown);
       generation++;
       shown = null;
       root.replaceChildren();
