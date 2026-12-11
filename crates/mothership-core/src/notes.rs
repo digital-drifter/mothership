@@ -134,7 +134,9 @@ impl Notes {
     pub fn read(&self, project: &str, note: &str) -> Result<String, AppError> {
         let id = self.resolve(project, note)?;
         match std::fs::read(self.file(project, &id)) {
-            Ok(bytes) => Ok(String::from_utf8_lossy(&bytes).into_owned()),
+            Ok(bytes) => String::from_utf8(bytes).map_err(|_| {
+                AppError::Invalid(format!("note file {id}.txt is not valid UTF-8 text"))
+            }),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(String::new()),
             Err(e) => Err(e.into()),
         }
@@ -433,6 +435,19 @@ mod tests {
     }
 
     #[cfg(unix)]
+    #[test]
+    fn read_refuses_invalid_utf8() {
+        let f = one_note();
+        let file = f.dir.join("p").join("abc123.txt");
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(&file, [0xff, 0xfe]).unwrap();
+        assert!(matches!(
+            f.notes.read("p", &row("abc123")),
+            Err(AppError::Invalid(_))
+        ));
+        assert_eq!(std::fs::read(&file).unwrap(), [0xff, 0xfe]);
+    }
+
     #[test]
     fn files_are_private() {
         use std::os::unix::fs::PermissionsExt;
