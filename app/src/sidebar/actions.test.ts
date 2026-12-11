@@ -57,6 +57,7 @@ function section(over: Partial<ProjectSection> = {}): ProjectSection {
     agents: [],
     commands: [],
     terminals: [],
+    notes: [],
     ...over,
   };
 }

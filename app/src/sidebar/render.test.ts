@@ -97,6 +97,7 @@ describe("runningSessionCount", () => {
       agents: [row("a1"), row("a2", { state: { state: "exited", code: 1 } })],
       commands: [row("c1", { kind: "command", state: { state: "notStarted" } })],
       terminals: [row("t1", { kind: "terminal" })],
+      notes: [],
     };
   }
 
@@ -133,6 +134,7 @@ describe("mountSidebar", () => {
           agents: [row("p-agent-1", { busy: true })],
           commands: [cmd],
           terminals: [],
+          notes: [],
         },
       ],
       other: [row("o-1", { kind: "terminal" })],
@@ -192,6 +194,7 @@ describe("sidebar model changes", () => {
     agents: [row("q-agent-1")],
     commands: [row("q-cmd-dev", { kind: "command", state: { state: "notStarted" }, commandSlug: "dev" })],
     terminals: [],
+    notes: [],
     ...over,
   });
 
@@ -254,6 +257,7 @@ describe("keyboard menus and drop overrides", () => {
           agents: [row("k-agent-1"), row("k-agent-2")],
           commands: [],
           terminals: [],
+          notes: [],
         },
       ],
       other: [],

@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { type EventCallback, listen, type UnlistenFn } from "@tauri-apps/api/event";
 
-export type ItemKind = "agent" | "command" | "terminal";
+export type ItemKind = "agent" | "command" | "terminal" | "note";
 
 export type RowState =
   | { state: "notStarted" }
@@ -25,6 +25,7 @@ export interface ProjectSection {
   agents: Row[];
   commands: Row[];
   terminals: Row[];
+  notes: Row[];
 }
 
 export interface SidebarModel {
@@ -126,5 +127,16 @@ export const api = {
   reconnect: (): Promise<void> => invoke("reconnect"),
   restartDaemon: (): Promise<void> => invoke("restart_daemon"),
   openSettings: (): Promise<void> => invoke("open_settings"),
+  addNote: (project: string, name: string): Promise<string> =>
+    invoke("add_note", { project, name }),
+  renameNote: (project: string, note: string, name: string): Promise<void> =>
+    invoke("rename_note", { project, note, name }),
+  deleteNote: (project: string, note: string): Promise<void> =>
+    invoke("delete_note", { project, note }),
+  readNote: (project: string, note: string): Promise<string> =>
+    invoke("read_note", { project, note }),
+  writeNote: (project: string, note: string, text: string): Promise<void> =>
+    invoke("write_note", { project, note, text }),
+  quit: (): Promise<void> => invoke("quit"),
   stopAllAndQuit: (): Promise<void> => invoke("stop_all_and_quit"),
 };

@@ -29,6 +29,7 @@ function project(slug: string, ids: string[]): ProjectSection {
     })),
     commands: [],
     terminals: [],
+    notes: [],
   };
 }
 
