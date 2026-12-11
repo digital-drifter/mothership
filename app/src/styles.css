@@ -243,17 +243,89 @@
 #rail {
   display: flex;
   flex-direction: column;
+  align-items: center;
+  gap: 10px;
   min-height: 0;
+  padding-bottom: 14px;
   background: var(--bg-rail);
 }
 
 .rail-drag {
   flex: none;
+  align-self: stretch;
   height: 14px;
 }
 
 .platform-mac .rail-drag {
   height: 38px;
+}
+
+.rail-tiles {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.rail-tile,
+.rail-add,
+.rail-other {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: var(--tile);
+  color: var(--tile-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.rail-tile[aria-current="true"] {
+  background: var(--text);
+  color: var(--bg);
+}
+
+.rail-add {
+  background: transparent;
+  border: 1.5px dashed var(--tile-text);
+  font-size: 18px;
+  font-weight: 400;
+}
+
+.rail-other {
+  margin-top: auto;
+}
+
+.rail-other[aria-current="true"] {
+  background: var(--text);
+  color: var(--bg);
+}
+
+.rail-dot,
+.rail-warning {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  box-sizing: border-box;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 2px solid var(--bg-rail);
+}
+
+.rail-dot {
+  background: var(--green);
+}
+
+.rail-warning {
+  background: var(--warn);
 }
 
 #content {
