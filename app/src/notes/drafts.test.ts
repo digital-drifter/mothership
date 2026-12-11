@@ -100,4 +100,35 @@ describe("drafts", () => {
     expect(writeNote).toHaveBeenCalledWith("p", n.id, "a");
     expect(writeNote).toHaveBeenCalledWith("p", m.id, "b");
   });
+  it("flush saves text typed while its own save is in flight", async () => {
+    let finish: () => void = () => {};
+    writeNote.mockReturnValueOnce(new Promise<void>((resolve) => (finish = resolve)));
+    edit(n, "a");
+    const done = flush();
+    edit(n, "ab");
+    finish();
+    expect(await done).toEqual([]);
+    expect(writeNote).toHaveBeenLastCalledWith("p", n.id, "ab");
+    expect(unsaved.value.size).toBe(0);
+  });
+
+  it("flush covers a note edited after it started", async () => {
+    let finish: () => void = () => {};
+    writeNote.mockReturnValueOnce(new Promise<void>((resolve) => (finish = resolve)));
+    edit(n, "a");
+    const done = flush();
+    edit(m, "x");
+    finish();
+    expect(await done).toEqual([]);
+    expect(writeNote).toHaveBeenCalledWith("p", n.id, "a");
+    expect(writeNote).toHaveBeenCalledWith("p", m.id, "x");
+    expect(unsaved.value.size).toBe(0);
+  });
+
+  it("flush does not loop on a note that keeps failing", async () => {
+    writeNote.mockRejectedValue("disk full");
+    edit(n, "a");
+    expect(await flush()).toEqual([{ id: n.id, name: "Todo", error: "disk full" }]);
+    expect(writeNote).toHaveBeenCalledTimes(1);
+  });
 });

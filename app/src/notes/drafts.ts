@@ -97,20 +97,26 @@ export function draftOf(id: string): string | undefined {
   return drafts.get(id)?.text;
 }
 
-/** Saves every unsaved note now. Resolves with the ones that failed. */
+/**
+ * Saves every unsaved note now, including text typed while it runs. Resolves
+ * with the notes whose save failed; each is attempted once per flush.
+ */
 export async function flush(): Promise<SaveFailure[]> {
-  const pending = [...drafts.values()].map((d) => d.note);
-  const results = await Promise.all(
-    pending.map(async (note): Promise<SaveFailure | null> => {
-      try {
-        await save(note.id);
-        return null;
-      } catch (error) {
-        return { id: note.id, name: note.name, error: describe(error) };
-      }
-    }),
-  );
-  return results.filter((r): r is SaveFailure => r !== null);
+  const failures = new Map<string, SaveFailure>();
+  for (;;) {
+    const pending = [...drafts.values()].map((d) => d.note).filter((note) => !failures.has(note.id));
+    if (pending.length === 0) break;
+    await Promise.all(
+      pending.map(async (note): Promise<void> => {
+        try {
+          await save(note.id);
+        } catch (error) {
+          failures.set(note.id, { id: note.id, name: note.name, error: describe(error) });
+        }
+      }),
+    );
+  }
+  return [...failures.values()];
 }
 
 /** Forgets a note's unsaved text and timer (it was deleted). */
