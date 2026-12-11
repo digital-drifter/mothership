@@ -425,6 +425,22 @@ describe("notes group", () => {
     expect(main.classList.contains("row-unsaved")).toBe(false);
     expect(main.hasAttribute("aria-label")).toBe(false);
   });
+
+  test("a note saved while its project is hidden is unmarked when shown again", async () => {
+    mount([
+      project("n", { notes: [row("ms-n-note-1", { kind: "note", name: "Ideas", state: { state: "notStarted" } })] }),
+      project("m"),
+    ]);
+    activeProject.value = "n";
+    const { edit, resetDrafts } = await import("../notes/drafts");
+    edit({ id: "ms-n-note-1", project: "n", name: "Ideas" }, "x");
+    activeProject.value = "m";
+    resetDrafts();
+    activeProject.value = "n";
+    const main = root.querySelector('[data-id="ms-n-note-1"] .row') as HTMLElement;
+    expect(main.classList.contains("row-unsaved")).toBe(false);
+    expect(main.hasAttribute("aria-label")).toBe(false);
+  });
 });
 
 describe("row context menus", () => {

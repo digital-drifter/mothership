@@ -100,13 +100,19 @@ function makeRow(row: Row, withAction = true): HTMLElement {
   return li;
 }
 
-/** Flags a note row whose text isn't on disk yet. */
+/** Flags a note row whose text isn't on disk yet. Writes only what differs. */
 function markUnsaved(main: HTMLElement): void {
   const id = main.parentElement?.dataset.id;
   const on = id !== undefined && unsaved.peek().has(id);
-  main.classList.toggle("row-unsaved", on);
-  if (on) main.setAttribute("aria-label", `${main.querySelector(".row-name")?.textContent ?? ""}, unsaved`);
-  else main.removeAttribute("aria-label");
+  if (main.classList.contains("row-unsaved") !== on) main.classList.toggle("row-unsaved", on);
+  const label = on ? `${main.querySelector(".row-name")?.textContent ?? ""}, unsaved` : null;
+  if (main.getAttribute("aria-label") === label) return;
+  if (label === null) main.removeAttribute("aria-label");
+  else main.setAttribute("aria-label", label);
+}
+
+function markUnsavedNotes(root: HTMLElement): void {
+  for (const main of root.querySelectorAll<HTMLElement>('.row[data-kind="note"]')) markUnsaved(main);
 }
 
 function updateRow(li: HTMLElement, row: Row): void {
@@ -319,8 +325,11 @@ export function mountSidebar(root: HTMLElement): void {
       content = sectionNode(project);
       renderHead(project.name, project);
     }
-    if (content && (tree.firstElementChild !== content || tree.childElementCount !== 1)) tree.replaceChildren(content);
-    else if (!content && tree.childElementCount > 0) tree.replaceChildren();
+    if (content && (tree.firstElementChild !== content || tree.childElementCount !== 1)) {
+      tree.replaceChildren(content);
+      // Drafts may have been saved while this section was hidden.
+      markUnsavedNotes(tree);
+    } else if (!content && tree.childElementCount > 0) tree.replaceChildren();
     setHidden(head, content === null);
     setHidden(empty, content !== null);
     applySelection();
@@ -357,7 +366,7 @@ export function mountSidebar(root: HTMLElement): void {
   });
   effect(() => {
     void unsaved.value;
-    for (const main of tree.querySelectorAll<HTMLElement>('.row[data-kind="note"]')) markUnsaved(main);
+    markUnsavedNotes(tree);
   });
 
   const sectionFor = (node: HTMLElement): ProjectSection | null =>
