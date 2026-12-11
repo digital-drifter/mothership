@@ -59,8 +59,8 @@ export function removeProject(section: ProjectSection): Promise<void> {
     if (runningSessionCount(section) > 0) parts.push(RUNNING_WARNING);
     if (count > 0) parts.push(count === 1 ? "Its note is deleted for good." : `Its ${count} notes are deleted for good.`);
     if (await confirmAction(`Remove ${section.name}?`, parts.join(" "), "Remove")) {
-      for (const n of section.notes) discard(n.id);
       await api.removeProject(section.slug);
+      for (const n of section.notes) discard(n.id);
     }
   });
 }

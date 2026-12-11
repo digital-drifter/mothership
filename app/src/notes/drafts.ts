@@ -145,6 +145,13 @@ export function discard(id: string): void {
   publish();
 }
 
+/** Forgets the unsaved text of every note not in `ids` (its project or the note is gone). */
+export function keepOnly(ids: ReadonlySet<string>): void {
+  for (const id of [...drafts.keys()]) {
+    if (!ids.has(id)) discard(id);
+  }
+}
+
 /** Test hook: forgets everything. */
 export function resetDrafts(): void {
   for (const draft of drafts.values()) clearTimer(draft);

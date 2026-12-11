@@ -213,7 +213,7 @@ The Mothership app is a desktop command center built on `msd`: Tauri 2, with a T
 - A sidebar with one section per project, each with **Agents**, **Commands** and **Terminals**, status dots, a working spinner on agents, drag to reorder and right-click menus.
 - Agents (Claude Code, Codex, Gemini CLI and more; tick which ones show in the **+** menu in Settings), commands with Stop (Ctrl-C, then kill after 5 s), Restart and **Start automatically**, and plain terminals. A project's folder being missing is shown, and its sessions can't be started.
 - Every session runs in `msd`, so quitting the app leaves them all running and reopening it shows each screen as it was, even Claude Code's full-screen UI. **Stop All and Quit** ends them all first.
-- Notes: a plain-text note per project, in the sidebar next to its sessions. They save by themselves a moment after you stop typing, and again before the app closes or quits.
+- Notes: plain-text notes, as many as you like per project, in the sidebar next to its sessions. They save by themselves a moment after you stop typing, and again before the app closes or quits. Notes are saved when you quit from the menu or with Cmd+Q; a Dock quit or logout may lose text typed in the last half second.
 - On macOS, the first launch imports the projects from the Swift app (see below).
 
 **Build and develop**

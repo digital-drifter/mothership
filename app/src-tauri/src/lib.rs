@@ -6,6 +6,7 @@ mod terminal;
 
 use std::path::Path;
 use std::sync::atomic::Ordering;
+use std::time::Duration;
 
 use mothership_core::bootstrap::{INSTANCE, install_msd, msd_file_name, remove_old_msd};
 use mothership_core::config::{ConfigStore, MothershipConfig};
@@ -223,20 +224,71 @@ fn close_action(stopping: bool, macos: bool) -> CloseAction {
     }
 }
 
+/// How long the UI has to say it received `quit-requested` before the app exits anyway.
+const QUIT_ANSWER_WAIT: Duration = Duration::from_secs(3);
+
+/// What a request to quit does.
+#[derive(Debug, PartialEq, Eq)]
+enum QuitStep {
+    /// Nothing: Stop All and Quit is running and quits by itself.
+    Ignore,
+    /// Exit at once: no UI listens that could save the notes.
+    ExitNow,
+    /// Ask the UI to save the notes and then quit.
+    AskUi,
+}
+
+fn quit_step(stopping: bool, has_main_window: bool, ui_ready: bool) -> QuitStep {
+    if stopping {
+        QuitStep::Ignore
+    } else if has_main_window && ui_ready {
+        QuitStep::AskUi
+    } else {
+        QuitStep::ExitNow
+    }
+}
+
+/// Whether the app must exit when the wait for an answer to quit request number `request` ends,
+/// the UI having answered up to request number `acked`.
+fn exit_after_wait(acked: u64, request: u64) -> bool {
+    acked < request
+}
+
 /// Asks the main window to save the notes and then call `quit`. Shows the window first, since it
-/// may be hidden (macOS) and a dialog must be seen. With no main webview there is nothing to ask:
-/// exits at once.
-fn request_quit(app: &AppHandle) {
-    let Some(window) = app.get_webview_window("main") else {
-        app.exit(0);
-        return;
+/// may be hidden (macOS) and a dialog must be seen. Exits at once when no UI listens, and after
+/// `QUIT_ANSWER_WAIT` when the UI does not say it received the request (a broken page).
+pub(crate) fn request_quit(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    let window = app.get_webview_window("main");
+    let step = quit_step(
+        state.stopping.load(Ordering::SeqCst),
+        window.is_some(),
+        state.ui_ready.load(Ordering::SeqCst),
+    );
+    let window = match (step, window) {
+        (QuitStep::Ignore, _) => return,
+        (QuitStep::AskUi, Some(window)) => window,
+        _ => {
+            app.exit(0);
+            return;
+        }
     };
+    let request = state.quit_request.fetch_add(1, Ordering::SeqCst) + 1;
     let _ = window.show();
     let _ = window.unminimize();
     let _ = window.set_focus();
     if let Err(e) = window.emit("quit-requested", ()) {
         tracing::warn!("could not emit quit-requested: {e}");
     }
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(QUIT_ANSWER_WAIT).await;
+        let acked = app.state::<AppState>().quit_acked.load(Ordering::SeqCst);
+        if exit_after_wait(acked, request) {
+            tracing::warn!("the window did not answer the quit request: quitting anyway");
+            app.exit(0);
+        }
+    });
 }
 
 /// Builds and runs the Mothership desktop app.
@@ -341,6 +393,8 @@ pub fn run() {
             commands::read_note,
             commands::write_note,
             commands::quit,
+            commands::quit_listener_ready,
+            commands::quit_received,
             commands::reconnect,
             commands::restart_daemon,
             commands::stop_all_and_quit,
@@ -358,10 +412,8 @@ pub fn run() {
                 let stopping = app.state::<AppState>().stopping.load(Ordering::SeqCst);
                 if menu::should_prevent_exit(stopping, code) {
                     api.prevent_exit();
-                    // While Stop All and Quit runs, the plain quit is just ignored.
-                    if !stopping {
-                        request_quit(app);
-                    }
+                    // Ignored while Stop All and Quit runs.
+                    request_quit(app);
                 }
             }
             #[cfg(target_os = "macos")]
@@ -440,6 +492,29 @@ mod tests {
         assert_eq!(close_action(true, false), CloseAction::Keep);
         assert_eq!(close_action(false, true), CloseAction::Hide);
         assert_eq!(close_action(false, false), CloseAction::AskToQuit);
+    }
+
+    #[test]
+    fn quit_asks_the_ui_only_once_it_listens() {
+        assert_eq!(quit_step(false, true, true), QuitStep::AskUi);
+        assert_eq!(quit_step(false, true, false), QuitStep::ExitNow);
+        assert_eq!(quit_step(false, false, true), QuitStep::ExitNow);
+        assert_eq!(quit_step(false, false, false), QuitStep::ExitNow);
+    }
+
+    #[test]
+    fn quit_is_ignored_while_stopping() {
+        assert_eq!(quit_step(true, true, true), QuitStep::Ignore);
+        assert_eq!(quit_step(true, false, false), QuitStep::Ignore);
+    }
+
+    #[test]
+    fn quit_exits_when_the_ui_did_not_answer_in_time() {
+        assert!(exit_after_wait(0, 1));
+        assert!(exit_after_wait(1, 2));
+        assert!(!exit_after_wait(1, 1));
+        // An answer to a later request covers this one too.
+        assert!(!exit_after_wait(3, 2));
     }
 
     #[cfg(target_os = "macos")]

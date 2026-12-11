@@ -307,6 +307,18 @@ describe("sidebar actions", () => {
     expect(mocked(dialogs.confirmAction).mock.calls[0]?.[1]).not.toContain("deleted for good");
   });
 
+  test("remove project discards drafts only once the project is removed", async () => {
+    mocked(dialogs.confirmAction).mockResolvedValue(true);
+    mocked(api.removeProject).mockRejectedValueOnce(new Error("nope"));
+    await actions.removeProject(section({ notes: [row({ kind: "note", id: "n1" })] }));
+    expect(discard).not.toHaveBeenCalled();
+    mocked(api.removeProject).mockImplementationOnce(async () => {
+      expect(discard).not.toHaveBeenCalled();
+    });
+    await actions.removeProject(section({ notes: [row({ kind: "note", id: "n1" })] }));
+    expect(discard).toHaveBeenCalledWith("n1");
+  });
+
   test("remove project keeps drafts when declined", async () => {
     mocked(dialogs.confirmAction).mockResolvedValue(false);
     await actions.removeProject(section({ notes: [row({ kind: "note", id: "n1" })] }));

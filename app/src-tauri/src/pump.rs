@@ -10,7 +10,7 @@ use mothership_core::launch::detect_shell;
 use mothership_core::manager::{STOP_GRACE, SessionManager};
 use mothership_core::sidebar::{SidebarModel, build_sidebar};
 use msctl::client::{Incoming, IncomingItem};
-use msd_protocol::{DetachReason, Event};
+use msd_protocol::{DetachReason, Event, SessionInfo};
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::state::{AppState, ConnectionStatus, lock};
@@ -143,38 +143,58 @@ fn now_secs() -> u64 {
         .map_or(0, |d| d.as_secs())
 }
 
+/// The sessions to build the sidebar from: a successful `read` becomes the `last` known list; a
+/// failed one falls back to that list, so the rest of the sidebar (notes) stays current, and
+/// hands back the error.
+pub fn sessions_to_show(
+    read: Result<Vec<SessionInfo>, AppError>,
+    last: &mut Vec<SessionInfo>,
+) -> (Vec<SessionInfo>, Option<AppError>) {
+    match read {
+        Ok(sessions) => {
+            last.clone_from(&sessions);
+            (sessions, None)
+        }
+        Err(e) => (last.clone(), Some(e)),
+    }
+}
+
+/// A sidebar model, and the error of reading the sessions when they could not be read.
+pub struct Computed {
+    pub model: SidebarModel,
+    pub error: Option<AppError>,
+}
+
 /// Reads the sessions, cleans up orphans and builds the model. Without a manager (not yet
-/// connected) the model has no sessions.
-pub async fn compute_sidebar(state: &AppState) -> Result<SidebarModel, AppError> {
-    let sessions = match state.manager() {
+/// connected) the model has no sessions; when reading them fails it has the last known ones.
+pub async fn compute_sidebar(state: &AppState) -> Computed {
+    let (sessions, error) = match state.manager() {
         Ok(manager) => {
-            let sessions = manager.sessions().await?;
+            let read = manager.sessions().await;
             // With unreadable settings every command looks orphaned: leave sessions alone.
-            if !state.load_error
-                && let Err(e) = manager.kill_orphan_commands(&sessions).await
+            // A stale list (read failed) is never cleaned up.
+            if let Ok(sessions) = &read
+                && !state.load_error
+                && let Err(e) = manager.kill_orphan_commands(sessions).await
             {
                 tracing::warn!("orphan cleanup failed: {e}");
             }
-            sessions
+            sessions_to_show(read, &mut lock(&state.last_sessions))
         }
-        Err(_) => Vec::new(),
+        Err(_) => (Vec::new(), None),
     };
     let config = lock(&state.store).config().clone();
-    Ok(build_sidebar(&config, &sessions, now_secs(), &|p| {
-        Path::new(p).is_dir()
-    }))
+    let model = build_sidebar(&config, &sessions, now_secs(), &|p| Path::new(p).is_dir());
+    Computed { model, error }
 }
 
 /// Computes the model and emits it when it changed.
 pub async fn refresh_once(app: &AppHandle) {
     let state = app.state::<AppState>();
-    let model = match compute_sidebar(&state).await {
-        Ok(model) => model,
-        Err(e) => {
-            tracing::debug!("sidebar refresh failed: {e}");
-            return;
-        }
-    };
+    let Computed { model, error } = compute_sidebar(&state).await;
+    if let Some(e) = error {
+        tracing::debug!("sidebar refresh failed: {e}");
+    }
     let emit = {
         let mut last = lock(&state.last_sidebar);
         let emit = should_emit(&last, &model);
@@ -223,6 +243,7 @@ pub fn spawn_refresh_loop(app: AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use mothership_core::config::{MothershipConfig, NoteConfig, ProjectConfig};
     use mothership_core::naming::ItemKind;
     use mothership_core::sidebar::{Row, RowState};
 
@@ -231,6 +252,64 @@ mod tests {
             projects: Vec::new(),
             other: rows,
         }
+    }
+
+    fn session(name: &str, project: &str, kind: &str, display: &str) -> SessionInfo {
+        SessionInfo {
+            name: name.into(),
+            labels: [("project", project), ("kind", kind), ("name", display)]
+                .iter()
+                .map(|(k, v)| (k.to_string(), v.to_string()))
+                .collect(),
+            cwd: "/".into(),
+            argv: vec![],
+            pid: 1,
+            created: 1,
+            last_activity: 1,
+            cols: 80,
+            rows: 24,
+            exit: None,
+        }
+    }
+
+    fn project_with_note(note: &str) -> MothershipConfig {
+        let mut config = MothershipConfig::empty();
+        config.projects.push(ProjectConfig {
+            slug: "p".into(),
+            name: "P".into(),
+            path: "/tmp".into(),
+            commands: vec![],
+            agent_order: vec![],
+            terminal_order: vec![],
+            notes: vec![NoteConfig {
+                id: "n1".into(),
+                name: note.into(),
+            }],
+            tools: vec![],
+        });
+        config
+    }
+
+    #[test]
+    fn a_fresh_read_becomes_the_last_known_list() {
+        let mut last = vec![session("ms-p-term-old", "p", "term", "Old")];
+        let fresh = vec![session("ms-p-term-new", "p", "term", "New")];
+        let (shown, error) = sessions_to_show(Ok(fresh.clone()), &mut last);
+        assert_eq!(shown, fresh);
+        assert_eq!(last, fresh);
+        assert!(error.is_none());
+    }
+
+    #[test]
+    fn failed_read_still_shows_the_current_notes_and_the_last_sessions() {
+        let mut last = vec![session("ms-p-term-t1", "p", "term", "Shell")];
+        let (shown, error) = sessions_to_show(Err(AppError::Disconnected), &mut last);
+        assert!(matches!(error, Some(AppError::Disconnected)));
+        let model = build_sidebar(&project_with_note("Renamed"), &shown, 1, &|_| true);
+        let section = &model.projects[0];
+        assert_eq!(section.notes[0].name, "Renamed");
+        assert_eq!(section.terminals[0].id, "ms-p-term-t1");
+        assert_eq!(section.terminals[0].name, "Shell");
     }
 
     #[test]

@@ -1,5 +1,6 @@
 import { effect } from "@preact/signals-core";
 import type { ProjectSection, Row } from "./ipc";
+import { keepOnly } from "./notes/drafts";
 import type { NotesView } from "./notes/view";
 import { focusNote, selected, sidebar } from "./state";
 import type { TerminalView } from "./terminal/view";
@@ -29,5 +30,14 @@ export function followSelection(terminal: TerminalView, notes: NotesView): void 
       notes.hide();
       terminal.hide();
     }
+  });
+}
+
+/** Drops the unsaved text of notes that left the sidebar (deleted, or their project removed). */
+export function dropDraftsOfGoneNotes(): void {
+  effect(() => {
+    const model = sidebar.value;
+    if (!model) return;
+    keepOnly(new Set(model.projects.flatMap((p) => p.notes.map((n) => n.id))));
   });
 }

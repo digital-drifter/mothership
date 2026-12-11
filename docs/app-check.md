@@ -93,7 +93,7 @@ Run a long command in a terminal (for example `ping -t localhost`) and press **C
 ## 11. Notes are saved when the app quits
 
 1. Add a project if there is none, create a note in it, and type a line.
-2. Quit straight away, within half a second of typing: **Cmd+Q** (macOS) or **Ctrl+Q** (Windows). On Windows, repeat the check by closing the window instead.
+2. Quit straight away, within half a second of typing: **Cmd+Q** (macOS) or **File > Exit** (Windows). On Windows, repeat the check by closing the window instead.
 3. Open the app again and select the note. Expected: the line is there.
 
 ## What to send back

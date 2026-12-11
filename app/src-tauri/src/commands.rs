@@ -28,7 +28,11 @@ pub struct SettingsView {
 
 #[tauri::command]
 pub async fn get_sidebar(state: State<'_, AppState>) -> Result<SidebarModel, AppError> {
-    compute_sidebar(&state).await
+    let computed = compute_sidebar(&state).await;
+    match computed.error {
+        Some(e) => Err(e),
+        None => Ok(computed.model),
+    }
 }
 
 /// Messages queued during startup. They are returned once.
@@ -316,6 +320,21 @@ pub async fn write_note(
     text: String,
 ) -> Result<(), AppError> {
     state.notes.write(&project, &note, &text)
+}
+
+/// The main window listens for `quit-requested` from now on.
+#[tauri::command]
+pub async fn quit_listener_ready(state: State<'_, AppState>) -> Result<(), AppError> {
+    state.ui_ready.store(true, Ordering::SeqCst);
+    Ok(())
+}
+
+/// The main window received `quit-requested` and is saving the notes.
+#[tauri::command]
+pub async fn quit_received(state: State<'_, AppState>) -> Result<(), AppError> {
+    let request = state.quit_request.load(Ordering::SeqCst);
+    state.quit_acked.fetch_max(request, Ordering::SeqCst);
+    Ok(())
 }
 
 /// Quits right away, without stopping the sessions.

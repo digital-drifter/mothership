@@ -9,6 +9,7 @@ use mothership_core::error::AppError;
 use mothership_core::manager::SessionManager;
 use mothership_core::notes::Notes;
 use mothership_core::sidebar::SidebarModel;
+use msd_protocol::SessionInfo;
 use serde::Serialize;
 use tauri::async_runtime::JoinHandle;
 use tokio::sync::Notify;
@@ -72,10 +73,18 @@ pub struct AppState {
     /// Wakes the refresh loop.
     pub refresh: Notify,
     pub last_sidebar: Mutex<Option<SidebarModel>>,
+    /// The sessions last read from the daemon, shown while they cannot be read.
+    pub last_sessions: Mutex<Vec<SessionInfo>>,
     /// `(slug, name)` of the projects the menu bar was last built for.
     pub menu_projects: Mutex<Vec<(String, String)>>,
     /// Stop All and Quit is running: a plain Quit is ignored meanwhile.
     pub stopping: AtomicBool,
+    /// The main window listens for `quit-requested`: a quit can ask it to save the notes.
+    pub ui_ready: AtomicBool,
+    /// Number of the latest `quit-requested` sent to the UI.
+    pub quit_request: AtomicU64,
+    /// Number of the latest `quit-requested` the UI said it received.
+    pub quit_acked: AtomicU64,
     pub last_connection: Mutex<ConnectionStatus>,
     pub bridge: TerminalBridge,
     /// Held across every attach, detach and reattach so they never interleave.
@@ -123,8 +132,12 @@ impl AppState {
             focused: AtomicBool::new(true),
             refresh: Notify::new(),
             last_sidebar: Mutex::new(None),
+            last_sessions: Mutex::new(Vec::new()),
             menu_projects: Mutex::new(Vec::new()),
             stopping: AtomicBool::new(false),
+            ui_ready: AtomicBool::new(false),
+            quit_request: AtomicU64::new(0),
+            quit_acked: AtomicU64::new(0),
             last_connection: Mutex::new(ConnectionStatus::connecting()),
             bridge: TerminalBridge::default(),
             terminal_lock: tokio::sync::Mutex::new(()),

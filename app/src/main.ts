@@ -3,29 +3,22 @@ import { mountBanner } from "./banner";
 import { handleMenu } from "./menu";
 import { api, on } from "./ipc";
 import { banner, connection, sidebar } from "./state";
-import { followSelection } from "./selection";
+import { dropDraftsOfGoneNotes, followSelection } from "./selection";
 import { mountSidebar } from "./sidebar/render";
 import { flushAndReport } from "./notes/drafts";
-import { saveBeforeQuit } from "./notes/quit";
+import { listenForQuit } from "./notes/quit";
 import { mountNotes } from "./notes/view";
 import { mountTerminal } from "./terminal/view";
 
-let quitting = false;
-
-/** Saves the notes, then quits. A second request while one is being handled is ignored. */
-async function handleQuitRequest(): Promise<void> {
-  if (quitting) return;
-  quitting = true;
+async function start(appRoot: HTMLElement): Promise<void> {
+  // First, so a quit can save the notes as early as possible; until the backend hears from this
+  // listener it quits without asking.
   try {
-    if (await saveBeforeQuit()) await api.quit();
+    await listenForQuit();
   } catch (error) {
     banner.value = { kind: "error", text: String(error) };
-  } finally {
-    quitting = false;
   }
-}
 
-async function start(appRoot: HTMLElement): Promise<void> {
   const bannerRoot = document.createElement("div");
   bannerRoot.id = "banner";
   const content = document.createElement("div");
@@ -44,6 +37,7 @@ async function start(appRoot: HTMLElement): Promise<void> {
   const terminal = mountTerminal(terminalRoot);
   const notes = mountNotes(notesRoot);
   followSelection(terminal, notes);
+  dropDraftsOfGoneNotes();
   window.addEventListener("blur", () => void flushAndReport());
 
   await Promise.all([
@@ -61,9 +55,6 @@ async function start(appRoot: HTMLElement): Promise<void> {
     }),
     on("menu", (id) => {
       void handleMenu(id);
-    }),
-    on("quit-requested", () => {
-      void handleQuitRequest();
     }),
   ]);
 

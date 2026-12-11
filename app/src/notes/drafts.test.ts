@@ -1,7 +1,7 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import { api } from "../ipc";
 import { banner } from "../state";
-import { draftOf, discard, edit, flush, flushAndReport, resetDrafts, retitle, SAVE_DELAY_MS, unsaved } from "./drafts";
+import { draftOf, discard, edit, flush, flushAndReport, keepOnly, resetDrafts, retitle, SAVE_DELAY_MS, unsaved } from "./drafts";
 
 vi.mock("../ipc", () => ({ api: { writeNote: vi.fn() } }));
 
@@ -82,6 +82,18 @@ describe("drafts", () => {
     await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS);
     expect(writeNote).toHaveBeenLastCalledWith("p", n.id, "ab");
     expect(unsaved.value.size).toBe(0);
+  });
+
+  it("keepOnly discards the drafts of notes that are gone", async () => {
+    edit(n, "a");
+    edit(m, "b");
+    keepOnly(new Set([m.id]));
+    expect(draftOf(n.id)).toBeUndefined();
+    expect(draftOf(m.id)).toBe("b");
+    expect([...unsaved.value]).toEqual([m.id]);
+    await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS);
+    expect(writeNote).toHaveBeenCalledTimes(1);
+    expect(writeNote).toHaveBeenCalledWith("p", m.id, "b");
   });
 
   it("discard drops the text and the pending save", async () => {

@@ -1,6 +1,6 @@
 //! The native menu bar.
 
-use tauri::menu::{Menu, MenuItem, MenuItemBuilder, PredefinedMenuItem, Submenu, SubmenuBuilder};
+use tauri::menu::{Menu, MenuItem, MenuItemBuilder, Submenu, SubmenuBuilder};
 use tauri::{AppHandle, Emitter, Manager, Wry};
 
 const MAX_PROJECT_SHORTCUTS: usize = 9;
@@ -22,33 +22,50 @@ fn project_shortcuts(projects: &[(String, String)]) -> Vec<(String, String, Stri
         .collect()
 }
 
-/// Whether a requested exit must be ignored: every plain quit (no exit code), which the UI
-/// answers by saving notes and then calling `quit`. `app.exit(code)` always carries a code, so
-/// it is never prevented.
+/// Whether a requested exit must be ignored: every plain quit (no exit code, as when the last
+/// window is gone), which the UI answers by saving notes and then calling `quit`.
+/// `app.exit(code)` always carries a code, so it is never prevented.
 pub fn should_prevent_exit(_stopping: bool, code: Option<i32>) -> bool {
     code.is_none()
 }
 
-/// Whether handling `id` happens in the main window, which must then be shown first.
-fn needs_main_window(id: &str) -> bool {
-    is_ui_item(id) && id != "settings"
+/// What clicking a menu item does.
+#[derive(Debug, PartialEq, Eq)]
+enum MenuAction {
+    /// Quit, saving the notes first. Handled here, never sent to the UI.
+    Quit,
+    /// Sent to the UI; `show_main` when the main window must be shown first.
+    Ui { show_main: bool },
+    /// Nothing here: predefined items (Copy, Hide, ...) act natively.
+    None,
 }
 
-/// Whether `id` is one of the items the UI handles.
-fn is_ui_item(id: &str) -> bool {
-    matches!(id, "add_project" | "settings" | "stop_all") || id.starts_with("project_")
-}
-
-/// Sends the UI the id of a clicked item. Predefined items (Quit, Copy, ...) act natively.
-pub fn handle_menu_event(app: &AppHandle, id: &str) {
-    if !is_ui_item(id) {
-        return;
+fn menu_action(id: &str) -> MenuAction {
+    match id {
+        "quit" => MenuAction::Quit,
+        "settings" => MenuAction::Ui { show_main: false },
+        "add_project" | "stop_all" => MenuAction::Ui { show_main: true },
+        _ if id.starts_with("project_") => MenuAction::Ui { show_main: true },
+        _ => MenuAction::None,
     }
+}
+
+/// Acts on a clicked item: Quit asks the UI to save the notes first; the UI's own items are
+/// sent to it by id.
+pub fn handle_menu_event(app: &AppHandle, id: &str) {
+    let show_main = match menu_action(id) {
+        MenuAction::Quit => {
+            crate::request_quit(app);
+            return;
+        }
+        MenuAction::Ui { show_main } => show_main,
+        MenuAction::None => return,
+    };
     let Some(window) = app.get_webview_window("main") else {
         return;
     };
     // The main window may be hidden (macOS, after closing it): dialogs must be seen.
-    if needs_main_window(id) {
+    if show_main {
         let _ = window.show();
         let _ = window.unminimize();
         let _ = window.set_focus();
@@ -69,6 +86,13 @@ pub fn build_menu(app: &AppHandle, projects: &[(String, String)]) -> tauri::Resu
     let add_project = item(app, "add_project", "Add Project\u{2026}", "CmdOrCtrl+O")?;
     let settings = item(app, "settings", "Settings\u{2026}", "CmdOrCtrl+,")?;
     let stop_all = item(app, "stop_all", "Stop All and Quit", "Alt+CmdOrCtrl+Q")?;
+    // Not the predefined Quit: that one ends the app at once (`terminate:` on macOS,
+    // `PostQuitMessage` on Windows) without the UI saving the notes.
+    let quit = if cfg!(target_os = "macos") {
+        item(app, "quit", "Quit Mothership", "Cmd+Q")?
+    } else {
+        MenuItem::with_id(app, "quit", "Exit", true, None::<&str>)?
+    };
 
     let mut file = SubmenuBuilder::new(app, "File").item(&add_project);
     if !cfg!(target_os = "macos") {
@@ -76,7 +100,7 @@ pub fn build_menu(app: &AppHandle, projects: &[(String, String)]) -> tauri::Resu
     }
     file = file.separator().item(&stop_all);
     if !cfg!(target_os = "macos") {
-        file = file.item(&PredefinedMenuItem::quit(app, None)?);
+        file = file.item(&quit);
     }
     let file = file.build()?;
 
@@ -110,7 +134,7 @@ pub fn build_menu(app: &AppHandle, projects: &[(String, String)]) -> tauri::Resu
             .hide_others()
             .show_all()
             .separator()
-            .quit()
+            .item(&quit)
             .build()?;
         menu.append(&app_menu)?;
     }
@@ -164,12 +188,16 @@ mod tests {
     }
 
     #[test]
-    fn only_main_window_items_need_it_shown() {
-        assert!(needs_main_window("add_project"));
-        assert!(needs_main_window("stop_all"));
-        assert!(needs_main_window("project_3"));
-        assert!(!needs_main_window("settings"));
-        assert!(!needs_main_window("copy"));
+    fn menu_ids_map_to_their_actions() {
+        assert_eq!(menu_action("quit"), MenuAction::Quit);
+        assert_eq!(
+            menu_action("add_project"),
+            MenuAction::Ui { show_main: true }
+        );
+        assert_eq!(menu_action("stop_all"), MenuAction::Ui { show_main: true });
+        assert_eq!(menu_action("project_3"), MenuAction::Ui { show_main: true });
+        assert_eq!(menu_action("settings"), MenuAction::Ui { show_main: false });
+        assert_eq!(menu_action("copy"), MenuAction::None);
     }
 
     #[test]

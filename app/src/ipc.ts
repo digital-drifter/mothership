@@ -139,5 +139,7 @@ export const api = {
   writeNote: (project: string, note: string, text: string): Promise<void> =>
     invoke("write_note", { project, note, text }),
   quit: (): Promise<void> => invoke("quit"),
+  quitListenerReady: (): Promise<void> => invoke("quit_listener_ready"),
+  quitReceived: (): Promise<void> => invoke("quit_received"),
   stopAllAndQuit: (): Promise<void> => invoke("stop_all_and_quit"),
 };
