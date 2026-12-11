@@ -1,13 +1,30 @@
-import { describe, expect, test, vi } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 
-const popupSpy = vi.hoisted(() => vi.fn(async () => undefined));
+const mocks = vi.hoisted(() => ({
+  popup: vi.fn(async (_entries: unknown, _onPick: (id: string) => void, _at?: unknown): Promise<void> => undefined),
+  homeDir: vi.fn(async (): Promise<string> => "/home/nobody"),
+  addProject: vi.fn(async () => undefined),
+  makeSortable: vi.fn<typeof import("./drag").makeSortable>(),
+}));
 vi.mock("./menus", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./menus")>()),
-  popup: popupSpy,
+  popup: mocks.popup,
 }));
-import type { ProjectSection, Row } from "../ipc";
+vi.mock("@tauri-apps/api/path", () => ({ homeDir: mocks.homeDir }));
+vi.mock("./actions", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./actions")>()),
+  addProject: mocks.addProject,
+}));
+vi.mock("./drag", async (importOriginal) => {
+  const original = await importOriginal<typeof import("./drag")>();
+  mocks.makeSortable.mockImplementation(original.makeSortable);
+  return { ...original, makeSortable: mocks.makeSortable };
+});
+import type { ProjectSection, Row, SidebarModel } from "../ipc";
+import { activeProject, OTHER, selected, sidebar } from "../state";
 import { applyOverride } from "./drag";
-import { reconcileRows, rowSignature, runningSessionCount } from "./render";
+import { sessionMenu } from "./menus";
+import { mountSidebar, reconcileRows, rowSignature, runningSessionCount } from "./render";
 
 function row(id: string, over: Partial<Row> = {}): Row {
   return {
@@ -21,15 +38,62 @@ function row(id: string, over: Partial<Row> = {}): Row {
   };
 }
 
+function project(slug: string, over: Partial<ProjectSection> = {}): ProjectSection {
+  return {
+    slug,
+    name: slug,
+    path: `/${slug}`,
+    folderMissing: false,
+    agents: [],
+    commands: [],
+    terminals: [],
+    notes: [],
+    ...over,
+  };
+}
+
+function model(projects: ProjectSection[], other: Row[] = []): SidebarModel {
+  return { projects, other };
+}
+
 function make(r: Row): HTMLElement {
   const el = document.createElement("li");
   el.dataset.id = r.id;
   return el;
 }
 
-function ids(list: HTMLElement): string[] {
+function childIds(list: HTMLElement): string[] {
   return Array.from(list.children).map((c) => (c as HTMLElement).dataset.id ?? "");
 }
+
+let root: HTMLElement;
+
+function mount(projects: ProjectSection[], other: Row[] = []): void {
+  sidebar.value = model(projects, other);
+  mountSidebar(root);
+}
+
+/** The `data-id`s of the elements under the sidebar that match `selector`, in order. */
+function ids(selector: string): string[] {
+  return Array.from(root.querySelectorAll<HTMLElement>(selector)).map((e) => e.dataset.id ?? "");
+}
+
+async function flush(): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+beforeEach(() => {
+  sidebar.value = null;
+  activeProject.value = null;
+  selected.value = null;
+  localStorage.clear();
+  mocks.popup.mockClear();
+  mocks.addProject.mockClear();
+  mocks.homeDir.mockReset();
+  mocks.homeDir.mockResolvedValue("/home/nobody");
+  root = document.createElement("div");
+  document.body.replaceChildren(root);
+});
 
 describe("reconcileRows", () => {
   test("reconcileRows reuses elements and only updates changed rows", () => {
@@ -47,7 +111,7 @@ describe("reconcileRows", () => {
     expect(Array.from(list.children)).toEqual(before);
     expect(update).toHaveBeenCalledTimes(1);
     expect(update.mock.calls[0]?.[1].id).toBe("b");
-    expect(ids(list)).toEqual(["a", "b", "c"]);
+    expect(childIds(list)).toEqual(["a", "b", "c"]);
   });
 
   test("reconcileRows reorders and removes", () => {
@@ -58,7 +122,7 @@ describe("reconcileRows", () => {
 
     reconcileRows(list, [row("c"), row("a")], make, update);
 
-    expect(ids(list)).toEqual(["c", "a"]);
+    expect(childIds(list)).toEqual(["c", "a"]);
     expect(list.children[0]).toBe(c);
   });
 
@@ -66,7 +130,7 @@ describe("reconcileRows", () => {
     const list = document.createElement("ul");
     reconcileRows(list, [row("a"), row("c")], make, vi.fn());
     reconcileRows(list, [row("a"), row("b"), row("c")], make, vi.fn());
-    expect(ids(list)).toEqual(["a", "b", "c"]);
+    expect(childIds(list)).toEqual(["a", "b", "c"]);
   });
 
   test("reconcileRows does no DOM writes when nothing changed", async () => {
@@ -89,16 +153,11 @@ describe("reconcileRows", () => {
 
 describe("runningSessionCount", () => {
   function section(): ProjectSection {
-    return {
-      slug: "p",
-      name: "P",
-      path: "/p",
-      folderMissing: false,
+    return project("p", {
       agents: [row("a1"), row("a2", { state: { state: "exited", code: 1 } })],
       commands: [row("c1", { kind: "command", state: { state: "notStarted" } })],
       terminals: [row("t1", { kind: "terminal" })],
-      notes: [],
-    };
+    });
   }
 
   test("runningSessionCount counts only running rows", () => {
@@ -110,56 +169,6 @@ describe("runningSessionCount", () => {
     s.agents = [];
     s.terminals = [];
     expect(runningSessionCount(s)).toBe(0);
-  });
-});
-
-describe("mountSidebar", () => {
-  test("renders projects, groups and rows, selects on click, remembers folding", async () => {
-    const { mountSidebar } = await import("./render");
-    const { selected, sidebar } = await import("../state");
-    localStorage.clear();
-    const root = document.createElement("div");
-    document.body.append(root);
-    mountSidebar(root);
-    expect(root.textContent).toContain("No projects yet");
-
-    const cmd = row("p-cmd-dev", { kind: "command", name: "<b>dev</b>", state: { state: "notStarted" }, commandSlug: "dev" });
-    sidebar.value = {
-      projects: [
-        {
-          slug: "p",
-          name: "Proj",
-          path: "/p",
-          folderMissing: true,
-          agents: [row("p-agent-1", { busy: true })],
-          commands: [cmd],
-          terminals: [],
-          notes: [],
-        },
-      ],
-      other: [row("o-1", { kind: "terminal" })],
-    };
-    expect(root.querySelector('[role="tree"]')).not.toBeNull();
-    expect(root.querySelectorAll("details.project")).toHaveLength(1);
-    expect(root.querySelector(".project-warning")?.hasAttribute("hidden")).toBe(false);
-    expect(root.querySelector('button[aria-label="New agent"]')).not.toBeNull();
-    expect(root.querySelector('button[aria-label="New command"]')).not.toBeNull();
-    expect(root.querySelector('button[aria-label="New terminal"]')).not.toBeNull();
-    expect(root.querySelector('button[aria-label="Start <b>dev</b>"]')).not.toBeNull();
-    expect(root.querySelector(".spinner")).not.toBeNull();
-    // Names are text, never markup.
-    expect(root.querySelector(".row-name b")).toBeNull();
-    expect(root.querySelector(".other-sessions")?.hasAttribute("hidden")).toBe(false);
-
-    root.querySelector<HTMLElement>('[data-id="p-agent-1"] .row')?.click();
-    expect(selected.value).toBe("p-agent-1");
-    expect(root.querySelector('[data-id="p-agent-1"] .row')?.getAttribute("aria-selected")).toBe("true");
-
-    const details = root.querySelector("details.project") as HTMLDetailsElement;
-    details.open = false;
-    details.dispatchEvent(new Event("toggle"));
-    expect(JSON.parse(localStorage.getItem("folded") ?? "[]")).toEqual(["p"]);
-    sidebar.value = null;
   });
 });
 
@@ -175,102 +184,221 @@ describe("applyOverride", () => {
   test("without an override the model order stands", () => {
     expect(applyOverride(rows, undefined)).toEqual({ rows, settled: true });
   });
+  test("applyOverride drops the override when the row set differs", () => {
+    const result = applyOverride([row("a"), row("b")], ["b", "a", "c"]);
+    expect(result).toMatchObject({ settled: true });
+    expect(result.rows.map((r) => r.id)).toEqual(["a", "b"]);
+  });
 });
 
-describe("sidebar model changes", () => {
-  async function setup(): Promise<{ root: HTMLElement; sidebar: typeof import("../state").sidebar; selected: typeof import("../state").selected }> {
-    const { mountSidebar } = await import("./render");
-    const state = await import("../state");
-    const root = document.createElement("div");
-    document.body.append(root);
-    mountSidebar(root);
-    return { root, ...state };
-  }
-  const project = (over: Partial<ProjectSection> = {}): ProjectSection => ({
-    slug: "q",
-    name: "Q",
-    path: "/q",
-    folderMissing: false,
-    agents: [row("q-agent-1")],
-    commands: [row("q-cmd-dev", { kind: "command", state: { state: "notStarted" }, commandSlug: "dev" })],
-    terminals: [],
-    notes: [],
-    ...over,
+describe("sidebar for one project", () => {
+  test("the sidebar shows only the active project", () => {
+    mount([project("a", { name: "Alpha", agents: [row("a1")] }), project("b", { agents: [row("b1")] })]);
+    activeProject.value = "a";
+    expect(root.querySelector(".side-name")?.textContent).toBe("Alpha");
+    expect(ids(".row-item")).toEqual(["a1"]);
+    activeProject.value = "b";
+    expect(ids(".row-item")).toEqual(["b1"]);
   });
 
-  test("selected is cleared when its row disappears", async () => {
-    const { sidebar, selected } = await setup();
-    sidebar.value = { projects: [project()], other: [] };
+  test("before a project is active the first one is shown", () => {
+    mount([project("a", { agents: [row("a1")] }), project("b", { agents: [row("b1")] })]);
+    expect(root.querySelector(".side-name")?.textContent).toBe("a");
+    expect(ids(".row-item")).toEqual(["a1"]);
+  });
+
+  test("the header shows the folder with the home folder shortened", async () => {
+    mocks.homeDir.mockResolvedValue("/Users/b");
+    mount([project("a", { path: "/Users/b/code/a" })]);
+    await flush();
+    expect(root.querySelector(".side-path")?.textContent).toBe("~/code/a");
+    expect(root.querySelector(".side-path")?.getAttribute("title")).toBe("/Users/b/code/a");
+    expect(root.querySelector(".side-head")?.hasAttribute("data-tauri-drag-region")).toBe(true);
+  });
+
+  test("the header shows the full path when the home folder is unknown", async () => {
+    mocks.homeDir.mockRejectedValue(new Error("no home"));
+    mount([project("a", { path: "/Users/b/code/a" })]);
+    await flush();
+    expect(root.querySelector(".side-path")?.textContent).toBe("/Users/b/code/a");
+  });
+
+  test("a missing folder replaces the path with a warning", () => {
+    mount([project("a", { folderMissing: true })]);
+    expect(root.querySelector(".side-path")?.textContent).toBe("Folder missing");
+    expect(root.querySelector(".side-path")?.classList.contains("side-warning")).toBe(true);
+  });
+
+  test("all four groups show their title and + even when empty", () => {
+    mount([project("a")]);
+    expect(Array.from(root.querySelectorAll(".group-title")).map((t) => t.textContent)).toEqual([
+      "Agents",
+      "Commands",
+      "Terminals",
+      "Notes",
+    ]);
+    expect(root.querySelectorAll(".group-add")).toHaveLength(4);
+  });
+
+  test("OTHER shows the other sessions with no + buttons", () => {
+    mount([project("a")], [row("x")]);
+    activeProject.value = OTHER;
+    expect(root.querySelector(".side-name")?.textContent).toBe("Other sessions");
+    expect(ids(".row-item")).toEqual(["x"]);
+    expect(root.querySelectorAll(".group-add")).toHaveLength(0);
+  });
+
+  test("with no projects the sidebar offers Add Project", () => {
+    mount([]);
+    expect(root.querySelector(".sidebar-empty")?.textContent).toContain("No projects yet");
+    root.querySelector<HTMLButtonElement>(".add-project")?.click();
+    expect(mocks.addProject).toHaveBeenCalled();
+  });
+
+  test("the empty state goes away once there is a project", () => {
+    mount([]);
+    sidebar.value = model([project("a")]);
+    expect(root.querySelector<HTMLElement>(".sidebar-empty")?.hidden).toBe(true);
+    expect(root.querySelector<HTMLElement>(".side-head")?.hidden).toBe(false);
+  });
+
+  test("switching away and back keeps a group's drag order override", () => {
+    mount([project("a", { agents: [row("a1"), row("a2")] }), project("b", { agents: [row("b1")] })]);
+    activeProject.value = "a";
+    const call = mocks.makeSortable.mock.calls.find(
+      ([list, slug, kind]) => root.contains(list) && slug === "a" && kind === "agent",
+    );
+    const dropped = call?.[3];
+    expect(dropped).toBeDefined();
+    dropped?.(["a2", "a1"]);
+    activeProject.value = "b";
+    // The model moves on while a is hidden, still in the old order.
+    sidebar.value = model([
+      project("a", { agents: [row("a1", { busy: true }), row("a2")] }),
+      project("b", { agents: [row("b1")] }),
+    ]);
+    activeProject.value = "a";
+    expect(ids(".row-item")).toEqual(["a2", "a1"]);
+  });
+
+  test("switching the active project does not rebuild a section that exists", () => {
+    mount([project("a", { agents: [row("a1")] }), project("b", { agents: [row("b1")] })]);
+    activeProject.value = "a";
+    const section = root.querySelector('.project[data-id="a"]');
+    const rowEl = root.querySelector('[data-id="a1"]');
+    activeProject.value = "b";
+    expect(root.querySelector('.project[data-id="a"]')).toBeNull();
+    activeProject.value = "a";
+    expect(root.querySelector('.project[data-id="a"]')).toBe(section);
+    expect(root.querySelector('[data-id="a1"]')).toBe(rowEl);
+  });
+
+  test("a removed project's section is dropped", () => {
+    mount([project("a"), project("b")]);
+    activeProject.value = "a";
+    const section = root.querySelector('.project[data-id="a"]');
+    sidebar.value = model([project("b")]);
+    sidebar.value = model([project("a"), project("b")]);
+    activeProject.value = "a";
+    expect(root.querySelector('.project[data-id="a"]')).not.toBe(section);
+  });
+
+  test("an unchanged model writes nothing", async () => {
+    const projects = [
+      project("a", {
+        agents: [row("a1", { busy: true })],
+        commands: [row("a-cmd", { kind: "command", state: { state: "exited", code: 1 }, commandSlug: "dev" })],
+        notes: [row("a-note", { kind: "note", state: { state: "notStarted" } })],
+      }),
+      project("b"),
+    ];
+    mount(projects, [row("x")]);
+    await flush();
+    const observer = new MutationObserver(() => undefined);
+    observer.observe(root, { subtree: true, childList: true, attributes: true, characterData: true });
+    sidebar.value = structuredClone(model(projects, [row("x")]));
+    activeProject.value = "a";
+    await Promise.resolve();
+    expect(observer.takeRecords()).toHaveLength(0);
+    observer.disconnect();
+  });
+
+  test("renders groups and rows and selects on click", () => {
+    const cmd = row("p-cmd-dev", { kind: "command", name: "<b>dev</b>", state: { state: "notStarted" }, commandSlug: "dev" });
+    mount([project("p", { name: "Proj", agents: [row("p-agent-1", { busy: true })], commands: [cmd] })]);
+    expect(root.querySelector('[role="tree"]')).not.toBeNull();
+    expect(root.querySelector('button[aria-label="New agent"]')).not.toBeNull();
+    expect(root.querySelector('button[aria-label="New command"]')).not.toBeNull();
+    expect(root.querySelector('button[aria-label="New terminal"]')).not.toBeNull();
+    expect(root.querySelector('button[aria-label="Start <b>dev</b>"]')).not.toBeNull();
+    const spinner = root.querySelector('[data-id="p-agent-1"] .status');
+    expect(spinner?.classList.contains("spinner")).toBe(true);
+    expect(spinner?.getAttribute("role")).toBe("img");
+    expect(spinner?.getAttribute("aria-label")).toBe("Working");
+    // Names are text, never markup.
+    expect(root.querySelector(".row-name b")).toBeNull();
+
+    root.querySelector<HTMLElement>('[data-id="p-agent-1"] .row')?.click();
+    expect(selected.value).toBe("p-agent-1");
+    expect(root.querySelector('[data-id="p-agent-1"] .row')?.getAttribute("aria-selected")).toBe("true");
+  });
+
+  test("an exited row shows its exit as detail text", () => {
+    mount([project("p", { agents: [row("p-a", { state: { state: "exited", code: 2 } })] })]);
+    expect(root.querySelector('[data-id="p-a"] .row-detail')?.textContent).toBe("Exited (code 2)");
+    expect(root.querySelector('[data-id="p-a"] .status')?.getAttribute("aria-label")).toBe("Exited (code 2)");
+  });
+
+  test("selected is cleared when its row disappears", () => {
+    mount([project("q", { agents: [row("q-agent-1")] })]);
     selected.value = "q-agent-1";
-    sidebar.value = { projects: [project({ agents: [] })], other: [] };
+    sidebar.value = model([project("q")]);
     expect(selected.value).toBeNull();
   });
 
-  test("a missing folder disables start and add buttons but not stop", async () => {
-    const { root, sidebar } = await setup();
-    sidebar.value = { projects: [project({ folderMissing: true })], other: [] };
+  test("a missing folder disables start and add buttons but not stop", () => {
+    const notStarted = row("q-cmd-dev", { kind: "command", state: { state: "notStarted" }, commandSlug: "dev" });
+    mount([project("q", { folderMissing: true, commands: [notStarted] })]);
     expect(root.querySelector<HTMLButtonElement>(".row-action")?.disabled).toBe(true);
     for (const b of root.querySelectorAll<HTMLButtonElement>(".group-add:not([data-kind='note'])")) {
       expect(b.disabled).toBe(true);
     }
-    sidebar.value = {
-      projects: [
-        project({
-          folderMissing: true,
-          commands: [row("q-cmd-dev", { kind: "command", commandSlug: "dev" })],
-        }),
-      ],
-      other: [],
-    };
+    sidebar.value = model([
+      project("q", { folderMissing: true, commands: [row("q-cmd-dev", { kind: "command", commandSlug: "dev" })] }),
+    ]);
     expect(root.querySelector<HTMLButtonElement>(".row-action")?.disabled).toBe(false);
   });
 
-  test("orphan command rows get no play/stop button", async () => {
-    const { root, sidebar } = await setup();
-    sidebar.value = { projects: [], other: [row("o-1", { kind: "command", commandSlug: "x" })] };
+  test("orphan command rows get no play/stop button", () => {
+    mount([], [row("o-1", { kind: "command", commandSlug: "x" })]);
+    activeProject.value = OTHER;
+    expect(ids(".other-sessions .row-item")).toEqual(["o-1"]);
     expect(root.querySelector(".other-sessions .row-action")).toBeNull();
   });
 
-  test("changing a project's rows does not rewrite its unchanged name", async () => {
-    const { root, sidebar } = await setup();
-    sidebar.value = { projects: [project({ slug: "r" })], other: [] };
-    const name = root.querySelector('[data-id="r"] .project-name');
+  test("changing a project's rows does not rewrite its unchanged name", () => {
+    mount([project("r", { agents: [row("r-1")] })]);
+    const name = root.querySelector(".side-name");
     const observer = new MutationObserver(() => undefined);
     observer.observe(name as Node, { childList: true, characterData: true, subtree: true });
-    sidebar.value = { projects: [project({ slug: "r", agents: [] })], other: [] };
+    sidebar.value = model([project("r")]);
     expect(observer.takeRecords()).toHaveLength(0);
   });
 });
 
 describe("notes group", () => {
-  async function setup(over: Partial<ProjectSection> = {}): Promise<HTMLElement> {
-    const { mountSidebar } = await import("./render");
-    const state = await import("../state");
-    const root = document.createElement("div");
-    document.body.append(root);
-    mountSidebar(root);
-    state.sidebar.value = {
-      projects: [
-        {
-          slug: "n",
-          name: "N",
-          path: "/n",
-          folderMissing: false,
-          agents: [],
-          commands: [],
-          terminals: [],
-          notes: [row("ms-n-note-1", { kind: "note", name: "Ideas", state: { state: "notStarted" } })],
-          ...over,
-        },
-      ],
-      other: [],
-    };
-    return root;
+  function setup(over: Partial<ProjectSection> = {}): void {
+    mount([
+      project("n", {
+        notes: [row("ms-n-note-1", { kind: "note", name: "Ideas", state: { state: "notStarted" } })],
+        ...over,
+      }),
+    ]);
   }
 
-  test("a Notes group follows Terminals and its rows have no status or action", async () => {
-    const root = await setup();
-    const titles = [...root.querySelectorAll("details.project .group-title")].map((t) => t.textContent);
+  test("a Notes group follows Terminals and its rows have no status or action", () => {
+    setup();
+    const titles = [...root.querySelectorAll(".project .group-title")].map((t) => t.textContent);
     expect(titles).toEqual(["Agents", "Commands", "Terminals", "Notes"]);
     const li = root.querySelector('[data-id="ms-n-note-1"]') as HTMLElement;
     expect(li.querySelector(".row-name")?.textContent).toBe("Ideas");
@@ -279,16 +407,15 @@ describe("notes group", () => {
     expect(root.querySelector('button[aria-label="New note"]')).not.toBeNull();
   });
 
-  test("the Notes add button stays enabled when the folder is missing", async () => {
-    const root = await setup({ folderMissing: true });
+  test("the Notes add button stays enabled when the folder is missing", () => {
+    setup({ folderMissing: true });
     expect(root.querySelector<HTMLButtonElement>('.group-add[data-kind="note"]')?.disabled).toBe(false);
     expect(root.querySelector<HTMLButtonElement>('.group-add[data-kind="agent"]')?.disabled).toBe(true);
   });
 
   test("a note with unsaved text is marked", async () => {
-    const root = await setup();
-    const { edit } = await import("../notes/drafts");
-    const { resetDrafts } = await import("../notes/drafts");
+    setup();
+    const { edit, resetDrafts } = await import("../notes/drafts");
     const main = root.querySelector('[data-id="ms-n-note-1"] .row') as HTMLElement;
     expect(main.classList.contains("row-unsaved")).toBe(false);
     edit({ id: "ms-n-note-1", project: "n", name: "Ideas" }, "x");
@@ -300,51 +427,33 @@ describe("notes group", () => {
   });
 });
 
-describe("keyboard menus and drop overrides", () => {
-  async function setup(): Promise<{ root: HTMLElement; sidebar: typeof import("../state").sidebar }> {
-    const { mountSidebar } = await import("./render");
-    const state = await import("../state");
-    const root = document.createElement("div");
-    document.body.append(root);
-    mountSidebar(root);
-    state.sidebar.value = {
-      projects: [
-        {
-          slug: "k",
-          name: "K",
-          path: "/k",
-          folderMissing: false,
-          agents: [row("k-agent-1"), row("k-agent-2")],
-          commands: [],
-          terminals: [],
-          notes: [],
-        },
-      ],
-      other: [],
-    };
-    return { root, sidebar: state.sidebar };
+describe("row context menus", () => {
+  function setup(): void {
+    mount([project("k", { agents: [row("k-agent-1"), row("k-agent-2")] })]);
   }
 
-  test("Shift+F10 opens one menu and a following contextmenu within 500 ms is ignored", async () => {
-    const { root } = await setup();
-    popupSpy.mockClear();
+  test("Shift+F10 opens one menu and a following contextmenu within 500 ms is ignored", () => {
+    setup();
     const item = root.querySelector<HTMLElement>('[data-id="k-agent-1"] .row') as HTMLElement;
     item.dispatchEvent(new KeyboardEvent("keydown", { key: "F10", shiftKey: true, bubbles: true, cancelable: true }));
     item.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
-    expect(popupSpy).toHaveBeenCalledTimes(1);
+    expect(mocks.popup).toHaveBeenCalledTimes(1);
   });
 
-  test("a right click opens a menu", async () => {
-    const { root } = await setup();
-    popupSpy.mockClear();
+  test("a right click opens a menu", () => {
+    setup();
     const item = root.querySelector<HTMLElement>('[data-id="k-agent-2"] .row') as HTMLElement;
     item.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 5, clientY: 5 }));
-    expect(popupSpy).toHaveBeenCalledTimes(1);
+    expect(mocks.popup).toHaveBeenCalledTimes(1);
   });
 
-  test("applyOverride drops the override when the row set differs", () => {
-    const result = applyOverride([row("a"), row("b")], ["b", "a", "c"]);
-    expect(result).toMatchObject({ settled: true });
-    expect(result.rows.map((r) => r.id)).toEqual(["a", "b"]);
+  test("a right click on another session opens the session menu for an orphan", () => {
+    const orphan = row("o-1", { kind: "terminal" });
+    mount([], [orphan]);
+    activeProject.value = OTHER;
+    const item = root.querySelector<HTMLElement>('[data-id="o-1"] .row') as HTMLElement;
+    item.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 5, clientY: 5 }));
+    expect(mocks.popup).toHaveBeenCalledTimes(1);
+    expect(mocks.popup.mock.calls[0]?.[0]).toEqual(sessionMenu(orphan, { folderMissing: false, orphan: true }));
   });
 });
