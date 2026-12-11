@@ -6,7 +6,17 @@ use crate::manager::non_empty_name;
 use crate::naming::{ItemKind, random_id, session_name};
 use std::ffi::OsString;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
+
+/// Numbers the temp files of this process, so concurrent writes of one note never share one.
+static TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
+
+/// A temp file name for writing note `id`, unique within this process and across processes.
+fn temp_name(id: &str) -> OsString {
+    let n = TEMP_COUNTER.fetch_add(1, Ordering::Relaxed);
+    OsString::from(format!(".{id}.txt.{}.{n}.tmp", std::process::id()))
+}
 
 pub struct Notes {
     store: Arc<Mutex<ConfigStore>>,
@@ -147,9 +157,7 @@ impl Notes {
         let folder = self.dir.join(project);
         create_private_dir(&folder)?;
         let path = self.file(project, &id);
-        let mut tmp_name = OsString::from(format!(".{id}.txt"));
-        tmp_name.push(format!(".{}.tmp", std::process::id()));
-        let tmp = folder.join(tmp_name);
+        let tmp = folder.join(temp_name(&id));
         let write = || -> std::io::Result<()> {
             let mut file = create_private_file(&tmp)?;
             std::io::Write::write_all(&mut file, text.as_bytes())?;
@@ -221,6 +229,18 @@ mod tests {
         NoteConfig {
             id: id.into(),
             name: name.into(),
+        }
+    }
+
+    #[test]
+    fn concurrent_writes_use_different_temp_files() {
+        let first = temp_name("abc");
+        let second = temp_name("abc");
+        assert_ne!(first, second);
+        for name in [&first, &second] {
+            let name = name.to_string_lossy();
+            assert!(name.starts_with(".abc.txt."), "{name}");
+            assert!(name.ends_with(".tmp"), "{name}");
         }
     }
 
