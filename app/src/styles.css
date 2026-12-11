@@ -349,6 +349,61 @@
   height: 44px;
   flex: none;
   border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px 0 20px;
+}
+
+.header-name {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.header-context {
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.header-buttons {
+  margin-left: auto;
+  display: flex;
+  gap: 8px;
+}
+
+.header-actions,
+.header-processes {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.header-actions:hover,
+.header-processes:hover,
+.header-processes[aria-pressed="true"] {
+  background: var(--hover);
+}
+
+.header-processes[hidden] {
+  display: none;
+}
+
+.header-keys {
+  font: 11px var(--font-mono);
+  color: var(--muted);
 }
 
 #stage {

@@ -7,6 +7,7 @@ import { api, on } from "./ipc";
 import { banner, connection, sidebar } from "./state";
 import { dropDraftsOfGoneNotes, followSelection } from "./selection";
 import { followActiveProject } from "./project";
+import { mountHeader } from "./header";
 import { mountRail } from "./rail";
 import { buildShell } from "./shell";
 import { mountSidebar } from "./sidebar/render";
@@ -27,6 +28,7 @@ async function start(appRoot: HTMLElement): Promise<void> {
   const shell = buildShell(appRoot);
   mountBanner(shell.banner);
   mountRail(shell.rail);
+  mountHeader(shell.header);
   mountSidebar(shell.sidebar);
 
   // The sidebar sets `selected` from row clicks; the terminal follows it.
