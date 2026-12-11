@@ -4,7 +4,8 @@ import { applyPlatformClass } from "./platform";
 import { mountBanner } from "./banner";
 import { handleMenu } from "./menu";
 import { api, on } from "./ipc";
-import { banner, connection, sidebar } from "./state";
+import { effect } from "@preact/signals-core";
+import { banner, connection, selected, sidebar } from "./state";
 import { dropDraftsOfGoneNotes, followSelection } from "./selection";
 import { followActiveProject } from "./project";
 import { mountDeck } from "./deck";
@@ -38,7 +39,14 @@ async function start(appRoot: HTMLElement): Promise<void> {
   // The sidebar sets `selected` from row clicks; the terminal follows it.
   const terminalRoot = document.createElement("div");
   const notesRoot = document.createElement("div");
-  shell.detail.append(terminalRoot, notesRoot);
+  // First, so it sits under the terminal's and the notes' own layers.
+  const empty = document.createElement("p");
+  empty.className = "detail-empty";
+  empty.textContent = "Select something from the sidebar.";
+  effect(() => {
+    empty.hidden = selected.value !== null;
+  });
+  shell.detail.append(empty, terminalRoot, notesRoot);
   const terminal = mountTerminal(terminalRoot);
   const notes = mountNotes(notesRoot);
   followSelection(terminal, notes);

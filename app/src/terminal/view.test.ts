@@ -51,6 +51,7 @@ const mocks = vi.hoisted(() => {
     FakeTerminal,
     fitSize: { cols: 80, rows: 24 },
     confirmAction: vi.fn(async () => true),
+    fontsReady: vi.fn(async (): Promise<void> => undefined),
   };
 });
 
@@ -74,6 +75,7 @@ vi.mock("@xterm/addon-webgl", () => ({
   },
 }));
 vi.mock("../dialogs", () => ({ confirmAction: mocks.confirmAction }));
+vi.mock("../fonts", () => ({ whenFontsReady: mocks.fontsReady }));
 
 import { connection } from "../state";
 import { decodeFrame } from "./frames";
@@ -132,6 +134,8 @@ beforeEach(() => {
   );
   mocks.invoke.mockClear();
   mocks.confirmAction.mockClear();
+  mocks.fontsReady.mockReset();
+  mocks.fontsReady.mockResolvedValue(undefined);
   mocks.FakeChannel.instances.length = 0;
   mocks.FakeTerminal.instances.length = 0;
   mocks.fitSize.cols = 80;
@@ -302,6 +306,39 @@ describe("terminal view", () => {
     expect(attachSeqs[1]).toBeGreaterThan(attachSeqs[0] ?? 0);
   });
 
+  it("uses JetBrains Mono and the window colours", () => {
+    mount();
+    const options = mocks.FakeTerminal.instances[0]?.options;
+    expect(options?.fontFamily).toMatch(/^"JetBrains Mono"/);
+    expect(options?.fontSize).toBe(13);
+    // jsdom has no dark match, so this is the light theme.
+    expect(options?.theme).toEqual({ background: "#fbfaf8", foreground: "#26231f", cursor: "#26231f" });
+  });
+
+  it("refits once the font is ready and sends a resize only if the size changed", async () => {
+    let fontReady: () => void = () => {};
+    mocks.fontsReady.mockImplementation(() => new Promise<void>((r) => (fontReady = r)));
+    const view = mount();
+    view.show(agent);
+    await flush();
+    expect(calls("resize_terminal")).toHaveLength(0);
+    fontReady();
+    await flush();
+    expect(calls("resize_terminal")).toHaveLength(0);
+  });
+
+  it("sends a resize when the font changes the fitted size", async () => {
+    let fontReady: () => void = () => {};
+    mocks.fontsReady.mockImplementation(() => new Promise<void>((r) => (fontReady = r)));
+    const view = mount();
+    view.show(agent);
+    await flush();
+    mocks.fitSize.cols = 100;
+    fontReady();
+    await flush();
+    expect(calls("resize_terminal")).toEqual([[{ session: "proj-claude", cols: 100, rows: 24 }]]);
+  });
+
   it("tells the backend the view size while nothing is attached", async () => {
     vi.useFakeTimers();
     let observed: (() => void) | undefined;
@@ -315,6 +352,7 @@ describe("terminal view", () => {
         disconnect(): void {}
       },
     );
+    mocks.fontsReady.mockReturnValue(new Promise<void>(() => {})); // only the observer reports here
     mount();
     mocks.fitSize.cols = 90;
     mocks.fitSize.rows = 33;

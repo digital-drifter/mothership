@@ -12,18 +12,19 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 6px 12px;
+  padding: 6px 20px;
+  border-bottom: 1px solid var(--border);
   white-space: pre-line;
 }
 
 .banner-error {
-  background: #7a1f1f;
-  color: #fff;
+  background: light-dark(#f6dcd8, #4a2420);
+  color: light-dark(#7a1f1f, #f3c9c4);
 }
 
 .banner-notice {
-  background: #1f4a7a;
-  color: #fff;
+  background: light-dark(#dde8f3, #1f3347);
+  color: light-dark(#1f4a7a, #c5dcf2);
 }
 
 .banner button {
@@ -35,10 +36,17 @@
 }
 
 .app-dialog {
-  border: 1px solid GrayText;
-  border-radius: 8px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg);
+  color: var(--text);
+  box-shadow: 0 30px 80px rgb(0 0 0 / 28%);
   min-width: 340px;
-  padding: 16px;
+  padding: 18px 20px;
+}
+
+.app-dialog::backdrop {
+  background: light-dark(rgb(38 35 31 / 28%), rgb(0 0 0 / 50%));
 }
 
 .app-dialog h2 {
@@ -54,7 +62,14 @@
 }
 
 .dialog-field input {
-  padding: 4px 6px;
+  box-sizing: border-box;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--bg-side);
+  color: inherit;
+  font: inherit;
 }
 
 .dialog-check {
@@ -74,8 +89,36 @@
   gap: 8px;
 }
 
+.dialog-buttons button,
+.term-bar button,
+.term-mismatch button {
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.dialog-buttons button:hover,
+.term-bar button:hover,
+.term-mismatch button:hover {
+  background: var(--hover);
+}
+
+.dialog-buttons button[type="submit"] {
+  border-color: var(--text);
+  background: var(--text);
+  color: var(--bg);
+}
+
 #settings {
   padding: 16px 20px;
+  background: var(--bg);
+  color: var(--text);
 }
 
 #settings h1 {
@@ -89,6 +132,7 @@
   justify-content: space-between;
   gap: 12px;
   padding: 6px 0;
+  border-bottom: 1px solid var(--border);
 }
 
 .toggle {
@@ -99,7 +143,7 @@
   height: 20px;
   margin: 0;
   border-radius: 10px;
-  background: light-dark(#c4c4c8, #55555a);
+  background: var(--border);
   cursor: pointer;
   transition: background 0.15s;
 }
@@ -112,22 +156,17 @@
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: #fff;
+  background: var(--bg);
   box-shadow: 0 1px 2px rgb(0 0 0 / 30%);
   transition: transform 0.15s;
 }
 
 .toggle:checked {
-  background: #34a853;
+  background: var(--green);
 }
 
 .toggle:checked::before {
   transform: translateX(16px);
-}
-
-.toggle:focus-visible {
-  outline: 2px solid Highlight;
-  outline-offset: 2px;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -138,7 +177,7 @@
 }
 
 .settings-error {
-  color: #c33;
+  color: var(--warn);
   white-space: pre-line;
 }
 
@@ -148,10 +187,24 @@
   min-height: 0;
 }
 
+.detail-empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.detail-empty[hidden] {
+  display: none;
+}
+
 .notes-root {
   position: absolute;
   inset: 0;
-  background: Canvas;
+  background: var(--bg);
 }
 
 .notes-root[hidden] {
@@ -164,17 +217,16 @@
   width: 100%;
   height: 100%;
   margin: 0;
-  padding: 8px;
+  padding: 16px 22px;
   border: none;
   outline: none;
   resize: none;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  font-family: ui-monospace, "SF Mono", Menlo, "Cascadia Mono", Consolas, "Liberation Mono", monospace;
-  font-size: 13px;
-  color: light-dark(#1e1e1e, #e6e6e6);
-  background: light-dark(#ffffff, #1e1e1e);
-  caret-color: light-dark(#1e1e1e, #e6e6e6);
+  font: 13px/1.55 var(--font-mono);
+  color: var(--text);
+  background: var(--bg);
+  caret-color: var(--text);
 }
 
 .row-unsaved .row-name::after {
@@ -197,7 +249,7 @@
 .term-host {
   flex: 1;
   min-height: 0;
-  padding: 4px;
+  padding: 8px 14px;
 }
 
 .term-bar {
@@ -205,7 +257,7 @@
   align-items: center;
   gap: 8px;
   padding: 6px 12px;
-  border-top: 1px solid GrayText;
+  border-top: 1px solid var(--border);
 }
 
 .term-bar[hidden],
@@ -224,8 +276,8 @@
   gap: 12px;
   padding: 24px;
   text-align: center;
-  background: Canvas;
-  color: CanvasText;
+  background: var(--bg);
+  color: var(--text);
 }
 
 #app {
