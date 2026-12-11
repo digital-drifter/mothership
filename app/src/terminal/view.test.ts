@@ -50,6 +50,7 @@ const mocks = vi.hoisted(() => {
     FakeChannel,
     FakeTerminal,
     fitSize: { cols: 80, rows: 24 },
+    fitCalls: { propose: 0, fit: 0 },
     confirmAction: vi.fn(async () => true),
     fontsReady: vi.fn(async (): Promise<void> => undefined),
   };
@@ -60,8 +61,11 @@ vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: vi.fn() }));
 vi.mock("@xterm/xterm", () => ({ Terminal: mocks.FakeTerminal }));
 vi.mock("@xterm/addon-fit", () => ({
   FitAddon: class {
-    fit(): void {}
+    fit(): void {
+      mocks.fitCalls.fit += 1;
+    }
     proposeDimensions(): { cols: number; rows: number } {
+      mocks.fitCalls.propose += 1;
       return { ...mocks.fitSize };
     }
   },
@@ -138,6 +142,8 @@ beforeEach(() => {
   mocks.fontsReady.mockResolvedValue(undefined);
   mocks.FakeChannel.instances.length = 0;
   mocks.FakeTerminal.instances.length = 0;
+  mocks.fitCalls.propose = 0;
+  mocks.fitCalls.fit = 0;
   mocks.fitSize.cols = 80;
   mocks.fitSize.rows = 24;
   connection.value = { state: "connected", message: "" };
@@ -315,16 +321,65 @@ describe("terminal view", () => {
     expect(options?.theme).toEqual({ background: "#fbfaf8", foreground: "#26231f", cursor: "#26231f" });
   });
 
-  it("refits once the font is ready and sends a resize only if the size changed", async () => {
+  /** Records every assignment to the terminal's fontFamily option. */
+  function recordFontFamily(): string[] {
+    const options = mocks.FakeTerminal.instances[0]?.options;
+    if (!options) throw new Error("setup");
+    let current = options.fontFamily as string;
+    const assigned: string[] = [];
+    Object.defineProperty(options, "fontFamily", {
+      get: () => current,
+      set: (value: string) => {
+        assigned.push(value);
+        current = value;
+      },
+    });
+    return assigned;
+  }
+
+  it("forces xterm to re-measure and refits once the font is ready", async () => {
     let fontReady: () => void = () => {};
     mocks.fontsReady.mockImplementation(() => new Promise<void>((r) => (fontReady = r)));
     const view = mount();
     view.show(agent);
     await flush();
-    expect(calls("resize_terminal")).toHaveLength(0);
+    const assigned = recordFontFamily();
+    const options = mocks.FakeTerminal.instances[0]?.options;
+    const fitsBefore = mocks.fitCalls.fit;
+    const proposesBefore = mocks.fitCalls.propose;
     fontReady();
     await flush();
-    expect(calls("resize_terminal")).toHaveLength(0);
+    expect(assigned).toHaveLength(2);
+    expect(assigned[0]).not.toMatch(/JetBrains/);
+    expect(assigned[1]).toMatch(/^"JetBrains Mono"/);
+    expect(options?.fontFamily).toMatch(/^"JetBrains Mono"/);
+    expect(mocks.fitCalls.fit).toBeGreaterThan(fitsBefore);
+    expect(mocks.fitCalls.propose).toBeGreaterThan(proposesBefore);
+    expect(calls("resize_terminal")).toHaveLength(0); // same size: nothing sent
+  });
+
+  it("clears the texture atlas when the terminal has one", async () => {
+    let fontReady: () => void = () => {};
+    mocks.fontsReady.mockImplementation(() => new Promise<void>((r) => (fontReady = r)));
+    mount();
+    const term = mocks.FakeTerminal.instances[0] as unknown as { clearTextureAtlas?: () => void };
+    term.clearTextureAtlas = vi.fn();
+    fontReady();
+    await flush();
+    expect(term.clearTextureAtlas).toHaveBeenCalledTimes(1);
+  });
+
+  it("touches nothing when the view was disposed before the font was ready", async () => {
+    let fontReady: () => void = () => {};
+    mocks.fontsReady.mockImplementation(() => new Promise<void>((r) => (fontReady = r)));
+    const view = mount();
+    const assigned = recordFontFamily();
+    const proposesBefore = mocks.fitCalls.propose;
+    view.dispose();
+    fontReady();
+    await flush();
+    expect(assigned).toHaveLength(0);
+    expect(mocks.fitCalls.propose).toBe(proposesBefore);
   });
 
   it("sends a resize when the font changes the fitted size", async () => {

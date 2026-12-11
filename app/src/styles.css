@@ -40,13 +40,13 @@
   border-radius: 14px;
   background: var(--bg);
   color: var(--text);
-  box-shadow: 0 30px 80px rgb(0 0 0 / 28%);
+  box-shadow: var(--shadow-modal);
   min-width: 340px;
   padding: 18px 20px;
 }
 
 .app-dialog::backdrop {
-  background: light-dark(rgb(38 35 31 / 28%), rgb(0 0 0 / 50%));
+  background: var(--backdrop);
 }
 
 .app-dialog h2 {
@@ -135,6 +135,10 @@
   border-bottom: 1px solid var(--border);
 }
 
+.settings-row:last-child {
+  border-bottom: 0;
+}
+
 .toggle {
   appearance: none;
   position: relative;
@@ -143,7 +147,7 @@
   height: 20px;
   margin: 0;
   border-radius: 10px;
-  background: var(--border);
+  background: var(--muted);
   cursor: pointer;
   transition: background 0.15s;
 }
@@ -156,7 +160,8 @@
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: var(--bg);
+  /* A literal: the thumb must stay light on the --muted track in both themes. */
+  background: #fff;
   box-shadow: 0 1px 2px rgb(0 0 0 / 30%);
   transition: transform 0.15s;
 }
@@ -633,12 +638,12 @@
   border-radius: 14px;
   background: var(--bg);
   color: var(--text);
-  box-shadow: 0 30px 80px rgb(0 0 0 / 28%);
+  box-shadow: var(--shadow-modal);
   overflow: hidden;
 }
 
 .palette::backdrop {
-  background: light-dark(rgb(38 35 31 / 28%), rgb(0 0 0 / 50%));
+  background: var(--backdrop);
 }
 
 .palette-input-row {

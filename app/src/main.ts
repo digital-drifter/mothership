@@ -39,7 +39,8 @@ async function start(appRoot: HTMLElement): Promise<void> {
   // The sidebar sets `selected` from row clicks; the terminal follows it.
   const terminalRoot = document.createElement("div");
   const notesRoot = document.createElement("div");
-  // First, so it sits under the terminal's and the notes' own layers.
+  // Hidden whenever a row is selected, and pointer-events: none, so it never covers or
+  // intercepts the terminal or the notes.
   const empty = document.createElement("p");
   empty.className = "detail-empty";
   empty.textContent = "Select something from the sidebar.";

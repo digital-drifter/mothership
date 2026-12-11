@@ -15,6 +15,9 @@ import { decodeFrame, type RawMessage } from "./frames";
 
 const RESIZE_DEBOUNCE_MS = 50;
 const FONT_WAIT_MS = 1500;
+const FALLBACK_FONT_FAMILY =
+  'ui-monospace, "SF Mono", Menlo, "Cascadia Mono", Consolas, "Liberation Mono", monospace';
+const TERMINAL_FONT_FAMILY = `"JetBrains Mono", ${FALLBACK_FONT_FAMILY}`;
 const MISMATCH_TEXT =
   "Your sessions are still running in an older daemon. Finish your work in them, then quit.";
 
@@ -93,8 +96,7 @@ export function mountTerminal(root: HTMLElement): TerminalView {
   const term = new Terminal({
     scrollback: 10000,
     allowProposedApi: true,
-    fontFamily:
-      '"JetBrains Mono", ui-monospace, "SF Mono", Menlo, "Cascadia Mono", Consolas, "Liberation Mono", monospace',
+    fontFamily: TERMINAL_FONT_FAMILY,
     fontSize: 13,
     theme: themeFor(dark?.matches ?? false),
   });
@@ -326,7 +328,13 @@ export function mountTerminal(root: HTMLElement): TerminalView {
   observer.observe(host);
   // Cell sizes change once the web font arrives, so fit again then.
   void whenFontsReady(document.fonts, FONT_WAIT_MS).then(() => {
-    if (!disposed) syncSize();
+    if (disposed) return;
+    // xterm caches the cell size it measured with the fallback font; two real option changes
+    // make it measure again with the web font.
+    term.options.fontFamily = FALLBACK_FONT_FAMILY;
+    term.options.fontFamily = TERMINAL_FONT_FAMILY;
+    term.clearTextureAtlas?.();
+    syncSize();
   });
 
   mismatch.append(
