@@ -203,6 +203,7 @@ describe("the action palette", () => {
     expect(paletteOpen.value).toBe(false);
 
     paletteOpen.value = true;
+    dialog().removeAttribute("open"); // closed by the browser, not through the signal
     dialog().dispatchEvent(new Event("close"));
     expect(paletteOpen.value).toBe(false);
 
@@ -268,13 +269,45 @@ describe("the action palette", () => {
     expect(banner.value?.text).toContain("no settings window");
   });
 
+  test("a late close event does not shut a palette that is open", () => {
+    open();
+    dialog().dispatchEvent(new Event("close"));
+    expect(paletteOpen.value).toBe(true);
+    expect(dialog().hasAttribute("open")).toBe(true);
+  });
+
   test("the list is rebuilt when the model changes while open and the highlight stays in range", () => {
     open(model([project("a", { commands: [cmd("c1"), cmd("c2")] })]));
-    for (let i = 0; i < 20; i++) key("ArrowUp"); // somewhere near the end
+    for (let i = 0; i < 20; i++) key("ArrowUp"); // somewhere near the end: "New command…"
+    expect(optionText(highlighted()[0]!)).toBe("command…");
     sidebar.value = model([project("a")]);
     expect(root.querySelectorAll('[role="option"][aria-selected="true"]')).toHaveLength(1);
     expect(options().some((o) => optionText(o) === "c1")).toBe(false);
+    expect(optionText(highlighted()[0]!)).toBe("command…");
     expect(input().getAttribute("aria-activedescendant")).toBe(highlighted()[0]!.id);
+  });
+
+  test("when the highlighted entry goes away the highlight is clamped into the list", () => {
+    open(model([project("a", { commands: [cmd("c1"), cmd("c2")] })]));
+    key("ArrowUp"); // the last entry: Go to c2
+    expect(optionText(highlighted()[0]!)).toBe("c2");
+    sidebar.value = model([project("a")]);
+    expect(highlighted()).toEqual([options()[options().length - 1]]);
+    expect(optionText(highlighted()[0]!)).toBe("Settings…");
+  });
+
+  test("the highlighted entry keeps the highlight when another row's change alters the list", () => {
+    const before = model([project("a", { commands: [cmd("c2", { state: { state: "notStarted" } })], terminals: [row("t1")] })]);
+    open(before);
+    while (optionText(highlighted()[0]!) !== "t1") key("ArrowDown");
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    sidebar.value = model([project("a", { commands: [cmd("c2")], terminals: [row("t1")] })]);
+    expect(options().some((o) => o.textContent?.includes("Restart"))).toBe(true);
+    expect(highlighted()).toHaveLength(1);
+    expect(optionText(highlighted()[0]!)).toBe("t1");
+    expect(scroll).not.toHaveBeenCalled();
+    delete (Element.prototype as Partial<Element>).scrollIntoView;
   });
 
   test("a model change that keeps the same entries keeps the highlight", () => {

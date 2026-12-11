@@ -88,25 +88,36 @@ export function mountPalette(root: HTMLElement, deps: PaletteDeps): void {
   let wasOpen = false;
   let returnFocus: Element | null = null;
 
-  function showHighlight(): void {
-    list.querySelectorAll('[role="option"]').forEach((option, index) => {
-      option.setAttribute("aria-selected", String(index === highlight));
-    });
-    const current = shown.length > 0 ? document.getElementById(optionId(highlight)) : null;
+  /** Marks the highlighted option; scrolls it into view only when asked (not on a model update). */
+  function showHighlight(scroll: boolean): void {
+    let current: HTMLElement | null = null;
+    for (const option of list.querySelectorAll<HTMLElement>('[role="option"]')) {
+      const on = Number(option.dataset.index) === highlight;
+      option.setAttribute("aria-selected", String(on));
+      if (on) current = option;
+    }
     if (current) {
       input.setAttribute("aria-activedescendant", current.id);
-      current.scrollIntoView?.({ block: "nearest" });
+      if (scroll) current.scrollIntoView?.({ block: "nearest" });
     } else {
       input.removeAttribute("aria-activedescendant");
     }
   }
 
-  /** Filters and redraws; the highlight goes back to the first entry unless the list is unchanged. */
-  function refresh(): void {
-    const next = filterEntries(entries, input.value);
-    const same = next.length === shown.length && next.every((e, i) => e.id === shown[i]?.id);
-    shown = next;
-    if (!same) highlight = 0;
+  /**
+   * Filters and redraws. With `reset` (palette opened, query typed) the first entry is highlighted;
+   * otherwise (the model changed) the highlighted entry stays if it is still shown, else the
+   * highlight is clamped into the list.
+   */
+  function refresh(reset: boolean): void {
+    const before = shown[highlight]?.id;
+    shown = filterEntries(entries, input.value);
+    if (reset) {
+      highlight = 0;
+    } else {
+      const kept = shown.findIndex((e) => e.id === before);
+      highlight = kept >= 0 ? kept : Math.max(0, Math.min(highlight, shown.length - 1));
+    }
     const groups: HTMLElement[] = [];
     for (const section of SECTIONS) {
       const inSection = shown.filter((e) => e.section === section);
@@ -123,13 +134,13 @@ export function mountPalette(root: HTMLElement, deps: PaletteDeps): void {
     }
     list.replaceChildren(...groups);
     empty.hidden = shown.length > 0;
-    showHighlight();
+    showHighlight(reset || shown[highlight]?.id !== before);
   }
 
   function move(by: number): void {
     if (shown.length === 0) return;
     highlight = (highlight + by + shown.length) % shown.length;
-    showHighlight();
+    showHighlight(true);
   }
 
   function choose(entry: PaletteEntry | undefined): void {
@@ -157,11 +168,10 @@ export function mountPalette(root: HTMLElement, deps: PaletteDeps): void {
       if (!wasOpen) {
         returnFocus = document.activeElement;
         input.value = "";
-        shown = [];
         dialog.showModal();
         input.focus();
       }
-      refresh();
+      refresh(!wasOpen);
     } else if (wasOpen) {
       dialog.close();
       const back = returnFocus;
@@ -171,7 +181,7 @@ export function mountPalette(root: HTMLElement, deps: PaletteDeps): void {
     wasOpen = open;
   });
 
-  input.addEventListener("input", refresh);
+  input.addEventListener("input", () => refresh(true));
 
   input.addEventListener("keydown", (event) => {
     if (event.isComposing) return;
@@ -199,7 +209,10 @@ export function mountPalette(root: HTMLElement, deps: PaletteDeps): void {
     event.preventDefault();
     close();
   });
-  dialog.addEventListener("close", close);
+  // A late `close` from an earlier programmatic close must not shut a palette opened again since.
+  dialog.addEventListener("close", () => {
+    if (!dialog.open) close();
+  });
 
   window.addEventListener(
     "keydown",

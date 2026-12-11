@@ -569,9 +569,13 @@
 }
 
 .palette {
+  /* Shrinks on short windows so the whole dialog fits at the 700×400 minimum. */
+  --palette-top: min(110px, 12vh);
+  /* Input row 51 + footer 33 + list padding 12 + dialog border 2, and a 16px gap below. */
+  --palette-chrome: 114px;
   width: min(580px, calc(100vw - 48px));
   max-width: none;
-  margin: 110px auto auto;
+  margin: var(--palette-top) auto auto;
   padding: 0;
   border: 1px solid var(--border);
   border-radius: 14px;
@@ -614,7 +618,7 @@
 }
 
 .palette-list {
-  max-height: 60vh;
+  max-height: min(60vh, calc(100vh - var(--palette-top) - var(--palette-chrome)));
   overflow: auto;
   padding: 6px;
 }
@@ -665,6 +669,11 @@
   color: var(--muted);
 }
 
+/* --muted on --hover is under 4.5:1 in light mode. */
+.palette-option[aria-selected="true"] .palette-hint {
+  color: var(--tile-text);
+}
+
 .palette-empty {
   padding: 14px 16px;
   color: var(--muted);
@@ -678,6 +687,7 @@
   display: flex;
   gap: 16px;
   padding: 8px 16px;
+  line-height: 16px;
   border-top: 1px solid var(--border);
   font-size: 11.5px;
   color: var(--muted);
