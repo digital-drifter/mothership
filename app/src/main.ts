@@ -6,6 +6,8 @@ import { handleMenu } from "./menu";
 import { api, on } from "./ipc";
 import { banner, connection, sidebar } from "./state";
 import { dropDraftsOfGoneNotes, followSelection } from "./selection";
+import { followActiveProject } from "./project";
+import { buildShell } from "./shell";
 import { mountSidebar } from "./sidebar/render";
 import { flushAndReport } from "./notes/drafts";
 import { listenForQuit } from "./notes/quit";
@@ -21,26 +23,21 @@ async function start(appRoot: HTMLElement): Promise<void> {
     banner.value = { kind: "error", text: String(error) };
   }
 
-  const bannerRoot = document.createElement("div");
-  bannerRoot.id = "banner";
-  const content = document.createElement("div");
-  content.id = "content";
-  const detail = document.createElement("div");
-  detail.id = "detail";
-  appRoot.replaceChildren(bannerRoot, content, detail);
-
-  mountBanner(bannerRoot);
-  mountSidebar(content);
+  const shell = buildShell(appRoot);
+  mountBanner(shell.banner);
+  mountSidebar(shell.sidebar);
 
   // The sidebar sets `selected` from row clicks; the terminal follows it.
   const terminalRoot = document.createElement("div");
   const notesRoot = document.createElement("div");
-  detail.append(terminalRoot, notesRoot);
+  shell.detail.append(terminalRoot, notesRoot);
   const terminal = mountTerminal(terminalRoot);
   const notes = mountNotes(notesRoot);
   followSelection(terminal, notes);
   dropDraftsOfGoneNotes();
   window.addEventListener("blur", () => void flushAndReport());
+
+  followActiveProject();
 
   await Promise.all([
     on("sidebar", (model) => {
@@ -82,5 +79,5 @@ const appRoot = document.getElementById("app");
 if (appRoot && "__TAURI_INTERNALS__" in window) {
   void start(appRoot);
 } else if (appRoot) {
-  mountSidebar(appRoot);
+  mountSidebar(buildShell(appRoot).sidebar);
 }

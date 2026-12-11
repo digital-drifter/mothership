@@ -3,5 +3,5 @@
   "identifier": "default",
   "description": "Default permissions for the Mothership windows",
   "windows": ["main", "settings"],
-  "permissions": ["core:default", "dialog:default"]
+  "permissions": ["core:default", "core:window:allow-start-dragging", "dialog:default"]
 }

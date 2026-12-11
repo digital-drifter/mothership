@@ -231,13 +231,24 @@
 
 #app {
   display: grid;
-  grid-template-columns: 260px 1fr;
-  grid-template-rows: auto 1fr;
+  grid-template-columns: 60px 224px minmax(0, 1fr);
   height: 100%;
 }
 
-#banner {
-  grid-column: 1 / -1;
+#rail {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--bg-rail);
+}
+
+.rail-drag {
+  flex: none;
+  height: 14px;
+}
+
+.platform-mac .rail-drag {
+  height: 38px;
 }
 
 #content {
@@ -245,7 +256,40 @@
   flex-direction: column;
   min-height: 0;
   overflow: hidden;
-  border-right: 1px solid GrayText;
+  background: var(--bg-side);
+  border-right: 1px solid var(--border);
+  padding: 14px 8px;
+}
+
+#main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+#header {
+  height: 44px;
+  flex: none;
+  border-bottom: 1px solid var(--border);
+}
+
+#stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+#detail {
+  height: 100%;
+}
+
+#deck {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(348px, 100%);
 }
 
 .sidebar-tree {
