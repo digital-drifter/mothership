@@ -6,4 +6,5 @@ pub mod import;
 pub mod launch;
 pub mod manager;
 pub mod naming;
+pub mod notes;
 pub mod sidebar;

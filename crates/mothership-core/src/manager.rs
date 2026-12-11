@@ -590,7 +590,7 @@ impl SessionManager {
     }
 }
 
-fn non_empty_name(name: &str) -> Result<String, AppError> {
+pub(crate) fn non_empty_name(name: &str) -> Result<String, AppError> {
     let cleaned = clean_display_name(name).trim().to_string();
     if cleaned.is_empty() {
         return Err(AppError::Invalid("Name can't be empty.".into()));
