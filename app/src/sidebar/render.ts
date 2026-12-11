@@ -239,6 +239,26 @@ function showError(error: unknown): void {
   banner.value = { kind: "error", text: String(error) };
 }
 
+/** Opens the menu of agents to start in the project (the agents "+" button, and the palette). */
+export async function openAgentMenu(section: ProjectSection, at?: { x: number; y: number }): Promise<void> {
+  try {
+    const { agents } = await api.getSettings();
+    await popup(
+      agentPlusMenu(agents),
+      (id) => {
+        if (id === "custom") void newCustomAgent(section);
+        else {
+          const agent = agents.find((a) => `agent:${a.id}` === id);
+          if (agent) void newAgent(section, agent);
+        }
+      },
+      at,
+    );
+  } catch (error) {
+    showError(error);
+  }
+}
+
 /** Shows the active project (or Other sessions) in `root`: a header, then its groups and rows. */
 export function mountSidebar(root: HTMLElement): void {
   const head = el("div", "side-head");
@@ -414,18 +434,7 @@ export function mountSidebar(root: HTMLElement): void {
     if (kind === "command") return void newCommand(section);
     if (kind === "terminal") return void newTerminal(section);
     if (kind === "note") return void newNote(section);
-    try {
-      const { agents } = await api.getSettings();
-      await popup(agentPlusMenu(agents), (id) => {
-        if (id === "custom") void newCustomAgent(section);
-        else {
-          const agent = agents.find((a) => `agent:${a.id}` === id);
-          if (agent) void newAgent(section, agent);
-        }
-      });
-    } catch (error) {
-      showError(error);
-    }
+    await openAgentMenu(section);
   }
 
   tree.addEventListener("click", (event) => {

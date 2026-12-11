@@ -30,3 +30,10 @@ test("the other shortcut is Ctrl+Shift+K and leaves Ctrl+K to the shell", () => 
   expect(s.matches(new KeyboardEvent("keydown", { key: "k", ctrlKey: true }))).toBe(false);
   expect(s.matches(new KeyboardEvent("keydown", { key: "K", ctrlKey: true, shiftKey: true, altKey: true }))).toBe(false);
 });
+
+test("the shortcut ignores key events that carry no key", () => {
+  const event = new KeyboardEvent("keydown", { metaKey: true, ctrlKey: true, shiftKey: true });
+  Object.defineProperty(event, "key", { value: undefined });
+  expect(paletteShortcut(true).matches(event)).toBe(false);
+  expect(paletteShortcut(false).matches(event)).toBe(false);
+});

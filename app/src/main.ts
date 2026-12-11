@@ -11,7 +11,8 @@ import { mountDeck } from "./deck";
 import { mountHeader } from "./header";
 import { mountRail } from "./rail";
 import { buildShell } from "./shell";
-import { mountSidebar } from "./sidebar/render";
+import { mountPalette } from "./palette/view";
+import { mountSidebar, openAgentMenu } from "./sidebar/render";
 import { flushAndReport } from "./notes/drafts";
 import { listenForQuit } from "./notes/quit";
 import { mountNotes } from "./notes/view";
@@ -32,6 +33,7 @@ async function start(appRoot: HTMLElement): Promise<void> {
   mountHeader(shell.header);
   mountSidebar(shell.sidebar);
   mountDeck(shell.deck);
+  mountPalette(shell.palette, { openAgentMenu });
 
   // The sidebar sets `selected` from row clicks; the terminal follows it.
   const terminalRoot = document.createElement("div");

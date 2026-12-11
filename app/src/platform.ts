@@ -15,6 +15,8 @@ export interface PaletteShortcut {
 // Ctrl+K belongs to the shell on Windows and Linux, so the palette uses Ctrl+Shift+K there.
 export function paletteShortcut(mac: boolean): PaletteShortcut {
   const matches = (event: KeyboardEvent): boolean =>
+    // Some keydown events (autofill, IME) carry no `key`.
+    typeof event.key === "string" &&
     event.key.toLowerCase() === "k" &&
     !event.altKey &&
     (mac
