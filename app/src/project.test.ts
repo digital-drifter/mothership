@@ -1,3 +1,4 @@
+import { effect } from "@preact/signals-core";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { ProjectSection, Row, SidebarModel } from "./ipc";
 import {
@@ -162,6 +163,20 @@ describe("followActiveProject", () => {
     expect(selected.value).toBe("a2");
     setActiveProject("c");
     expect(selected.value).toBeNull();
+    stop();
+  });
+  test("setActiveProject never shows the new project with the old selection", () => {
+    sidebar.value = model([project("a", { agents: [row("a1")] }), project("b", { agents: [row("b1")] })]);
+    const stop = followActiveProject();
+    selected.value = "a1";
+    const seen: string[] = [];
+    const stopWatch = effect(() => {
+      seen.push(`${activeProject.value}:${selected.value}`);
+    });
+    seen.length = 0;
+    setActiveProject("b");
+    expect(seen).toEqual(["b:b1"]);
+    stopWatch();
     stop();
   });
   test("setActiveProject to OTHER selects the first other session", () => {

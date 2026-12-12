@@ -16,9 +16,16 @@ describe("buildShell", () => {
     expect(stage?.parentElement?.id).toBe("main");
   });
 
-  test("the rail's top strip and the header are window drag regions", () => {
-    const shell = buildShell(document.createElement("div"));
+  test("on macOS the rail's top strip and the header are window drag regions", () => {
+    const shell = buildShell(document.createElement("div"), true);
     expect(shell.rail.querySelector(".rail-drag")?.hasAttribute("data-tauri-drag-region")).toBe(true);
     expect(shell.header.hasAttribute("data-tauri-drag-region")).toBe(true);
+  });
+
+  test("elsewhere nothing is a window drag region", () => {
+    const root = document.createElement("div");
+    const shell = buildShell(root, false);
+    expect(shell.rail.querySelector(".rail-drag")).not.toBeNull();
+    expect(root.querySelector("[data-tauri-drag-region]")).toBeNull();
   });
 });

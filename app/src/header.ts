@@ -21,10 +21,10 @@ export function headerText(
   return { name: sectionOf(model, active)?.name ?? "", context: "" };
 }
 
-function span(className: string): HTMLSpanElement {
+function span(className: string, dragRegion: boolean): HTMLSpanElement {
   const el = document.createElement("span");
   el.className = className;
-  el.setAttribute("data-tauri-drag-region", "");
+  if (dragRegion) el.setAttribute("data-tauri-drag-region", "");
   return el;
 }
 
@@ -35,11 +35,12 @@ function button(className: string): HTMLButtonElement {
   return el;
 }
 
-export function mountHeader(root: HTMLElement): void {
-  const name = span("header-name");
-  const context = span("header-context");
+/** Fills the header; on macOS (`mac`) its text is part of the window drag region. */
+export function mountHeader(root: HTMLElement, mac: boolean = isMac(navigator.userAgent)): void {
+  const name = span("header-name", mac);
+  const context = span("header-context", mac);
 
-  const shortcut = paletteShortcut(isMac(navigator.userAgent));
+  const shortcut = paletteShortcut(mac);
   const actions = button("header-actions");
   const actionsLabel = document.createElement("span");
   actionsLabel.textContent = "Actions";

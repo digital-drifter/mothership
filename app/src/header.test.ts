@@ -53,6 +53,24 @@ describe("header text", () => {
   });
 });
 
+describe("header drag region", () => {
+  test("on macOS the name and context are window drag regions", () => {
+    sidebar.value = model([project("a")]);
+    activeProject.value = "a";
+    mountHeader(root, true);
+    expect(root.querySelector(".header-name")?.hasAttribute("data-tauri-drag-region")).toBe(true);
+    expect(root.querySelector(".header-context")?.hasAttribute("data-tauri-drag-region")).toBe(true);
+  });
+
+  test("elsewhere a double-click on the name cannot maximise the window", () => {
+    sidebar.value = model([project("a")]);
+    activeProject.value = "a";
+    mountHeader(root, false);
+    expect(root.querySelector(".header-name")).not.toBeNull();
+    expect(root.querySelector("[data-tauri-drag-region]")).toBeNull();
+  });
+});
+
 describe("header buttons", () => {
   test("the Actions button shows the shortcut and opens the palette", () => {
     mount();

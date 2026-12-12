@@ -16,7 +16,7 @@ vi.mock("./sidebar/actions", async (importOriginal) => ({
 }));
 import type { ProjectSection, Row, SidebarModel } from "./ipc";
 import { mountRail } from "./rail";
-import { activeProject, OTHER, selected, sidebar } from "./state";
+import { activeProject, banner, OTHER, selected, sidebar } from "./state";
 import { projectMenu } from "./sidebar/menus";
 
 function row(id: string, over: Partial<Row> = {}): Row {
@@ -58,6 +58,7 @@ beforeEach(() => {
   sidebar.value = null;
   selected.value = null;
   activeProject.value = null;
+  banner.value = null;
   localStorage.clear();
   mocks.popup.mockClear();
   mocks.addProject.mockClear();
@@ -155,6 +156,19 @@ describe("project rail", () => {
     );
     mocks.popup.mock.calls[0]?.[1]("rename");
     expect(mocks.runProjectAction).toHaveBeenCalledWith("rename", expect.objectContaining({ slug: "a" }));
+  });
+
+  test("a project menu that fails to open reports to the banner", async () => {
+    mocks.popup.mockRejectedValueOnce(new Error("no menu"));
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    mount([project("a")]);
+    tile("a").dispatchEvent(
+      new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 5, clientY: 5 }),
+    );
+    await vi.waitFor(() => expect(banner.value?.kind).toBe("error"));
+    expect(banner.value?.text).toContain("no menu");
+    expect(logged).not.toHaveBeenCalled();
+    logged.mockRestore();
   });
 
   test("Shift+F10 on a tile opens the project menu", () => {

@@ -2,6 +2,7 @@ import { effect } from "@preact/signals-core";
 import { homeDir } from "@tauri-apps/api/path";
 import { api, type ItemKind, type ProjectSection, type Row, type SidebarModel } from "../ipc";
 import { unsaved } from "../notes/drafts";
+import { isMac } from "../platform";
 import { allRows, resolveActive, sectionOf, shortenHome } from "../project";
 import { activeProject, banner, OTHER, selected, sidebar } from "../state";
 import { setStatus, statusMark, statusOf } from "../status";
@@ -259,12 +260,15 @@ export async function openAgentMenu(section: ProjectSection, at?: { x: number; y
   }
 }
 
-/** Shows the active project (or Other sessions) in `root`: a header, then its groups and rows. */
-export function mountSidebar(root: HTMLElement): void {
+/**
+ * Shows the active project (or Other sessions) in `root`: a header, then its groups and rows.
+ * On macOS (`mac`) the header is part of the window drag region.
+ */
+export function mountSidebar(root: HTMLElement, mac: boolean = isMac(navigator.userAgent)): void {
   const head = el("div", "side-head");
   const name = el("div", "side-name");
   const path = el("div", "side-path");
-  for (const node of [head, name, path]) node.setAttribute("data-tauri-drag-region", "");
+  if (mac) for (const node of [head, name, path]) node.setAttribute("data-tauri-drag-region", "");
   head.append(name, path);
 
   const tree = el("div", "sidebar-tree");

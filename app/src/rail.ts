@@ -1,6 +1,6 @@
 import { effect } from "@preact/signals-core";
 import { sectionOf, setActiveProject, tileLabel } from "./project";
-import { activeProject, OTHER, sidebar } from "./state";
+import { activeProject, banner, OTHER, sidebar } from "./state";
 import { addProject, runProjectAction, runningSessionCount } from "./sidebar/actions";
 import { popup, projectMenu } from "./sidebar/menus";
 import { reconcileRows } from "./sidebar/render";
@@ -114,7 +114,7 @@ export function mountRail(root: HTMLElement): void {
     try {
       await popup(projectMenu(), (id) => void runProjectAction(id, section), at);
     } catch (error) {
-      console.error(error);
+      banner.value = { kind: "error", text: String(error) };
     }
   }
 

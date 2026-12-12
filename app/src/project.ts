@@ -1,4 +1,4 @@
-import { effect } from "@preact/signals-core";
+import { batch, effect } from "@preact/signals-core";
 import type { ProjectSection, Row, SidebarModel } from "./ipc";
 import { activeProject, OTHER, selected, sidebar } from "./state";
 
@@ -65,9 +65,12 @@ function selectIn(model: SidebarModel | null, slug: string | null): void {
 }
 
 export function setActiveProject(slug: string): void {
-  activeProject.value = slug;
+  // One batch, so no effect sees the new project with the old selection.
+  batch(() => {
+    activeProject.value = slug;
+    selectIn(sidebar.value, slug);
+  });
   store(slug);
-  selectIn(sidebar.value, slug);
 }
 
 /** Starts keeping `activeProject` valid and in step with `selected`; returns a function that stops it. */

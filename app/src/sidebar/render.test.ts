@@ -68,9 +68,9 @@ function childIds(list: HTMLElement): string[] {
 
 let root: HTMLElement;
 
-function mount(projects: ProjectSection[], other: Row[] = []): void {
+function mount(projects: ProjectSection[], other: Row[] = [], mac = false): void {
   sidebar.value = model(projects, other);
-  mountSidebar(root);
+  mountSidebar(root, mac);
 }
 
 /** The `data-id`s of the elements under the sidebar that match `selector`, in order. */
@@ -213,7 +213,19 @@ describe("sidebar for one project", () => {
     await flush();
     expect(root.querySelector(".side-path")?.textContent).toBe("~/code/a");
     expect(root.querySelector(".side-path")?.getAttribute("title")).toBe("/Users/b/code/a");
-    expect(root.querySelector(".side-head")?.hasAttribute("data-tauri-drag-region")).toBe(true);
+  });
+
+  test("on macOS the sidebar head is a window drag region", () => {
+    mount([project("a")], [], true);
+    for (const selector of [".side-head", ".side-name", ".side-path"]) {
+      expect(root.querySelector(selector)?.hasAttribute("data-tauri-drag-region")).toBe(true);
+    }
+  });
+
+  test("elsewhere the sidebar head is not a window drag region", () => {
+    mount([project("a")], [], false);
+    expect(root.querySelector(".side-head")).not.toBeNull();
+    expect(root.querySelector("[data-tauri-drag-region]")).toBeNull();
   });
 
   test("the header shows the full path when the home folder is unknown", async () => {

@@ -1,3 +1,5 @@
+import { isMac } from "./platform";
+
 export interface Shell {
   rail: HTMLElement;
   sidebar: HTMLElement;
@@ -17,19 +19,22 @@ function element<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
-/** Builds the window layout inside `appRoot` and returns the containers later tasks mount into. */
-export function buildShell(appRoot: HTMLElement): Shell {
+/**
+ * Builds the window layout inside `appRoot` and returns the containers later tasks mount into.
+ * Window drag regions exist only on macOS, where the title bar is hidden.
+ */
+export function buildShell(appRoot: HTMLElement, mac: boolean = isMac(navigator.userAgent)): Shell {
   const rail = element("nav", "rail");
   rail.setAttribute("aria-label", "Projects");
   const railDrag = document.createElement("div");
   railDrag.className = "rail-drag";
-  railDrag.setAttribute("data-tauri-drag-region", "");
+  if (mac) railDrag.setAttribute("data-tauri-drag-region", "");
   rail.append(railDrag);
 
   const sidebar = element("div", "content");
 
   const header = element("header", "header");
-  header.setAttribute("data-tauri-drag-region", "");
+  if (mac) header.setAttribute("data-tauri-drag-region", "");
   const banner = element("div", "banner");
   const detail = element("div", "detail");
   const deck = element("aside", "deck");
