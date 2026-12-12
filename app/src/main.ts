@@ -1,10 +1,19 @@
+import "./tokens.css";
 import "./styles.css";
+import { applyPlatformClass } from "./platform";
 import { mountBanner } from "./banner";
 import { handleMenu } from "./menu";
 import { api, on } from "./ipc";
-import { banner, connection, sidebar } from "./state";
+import { effect } from "@preact/signals-core";
+import { banner, connection, selected, sidebar } from "./state";
 import { dropDraftsOfGoneNotes, followSelection } from "./selection";
-import { mountSidebar } from "./sidebar/render";
+import { followActiveProject } from "./project";
+import { mountDeck } from "./deck";
+import { mountHeader } from "./header";
+import { mountRail } from "./rail";
+import { buildShell } from "./shell";
+import { mountPalette } from "./palette/view";
+import { mountSidebar, openAgentMenu } from "./sidebar/render";
 import { flushAndReport } from "./notes/drafts";
 import { listenForQuit } from "./notes/quit";
 import { mountNotes } from "./notes/view";
@@ -19,26 +28,33 @@ async function start(appRoot: HTMLElement): Promise<void> {
     banner.value = { kind: "error", text: String(error) };
   }
 
-  const bannerRoot = document.createElement("div");
-  bannerRoot.id = "banner";
-  const content = document.createElement("div");
-  content.id = "content";
-  const detail = document.createElement("div");
-  detail.id = "detail";
-  appRoot.replaceChildren(bannerRoot, content, detail);
-
-  mountBanner(bannerRoot);
-  mountSidebar(content);
+  const shell = buildShell(appRoot);
+  mountBanner(shell.banner);
+  mountRail(shell.rail);
+  mountHeader(shell.header);
+  mountSidebar(shell.sidebar);
+  mountDeck(shell.deck);
 
   // The sidebar sets `selected` from row clicks; the terminal follows it.
   const terminalRoot = document.createElement("div");
   const notesRoot = document.createElement("div");
-  detail.append(terminalRoot, notesRoot);
+  // Hidden whenever a row is selected, and pointer-events: none, so it never covers or
+  // intercepts the terminal or the notes.
+  const empty = document.createElement("p");
+  empty.className = "detail-empty";
+  empty.textContent = "Select something from the sidebar.";
+  effect(() => {
+    empty.hidden = selected.value !== null;
+  });
+  shell.detail.append(empty, terminalRoot, notesRoot);
   const terminal = mountTerminal(terminalRoot);
   const notes = mountNotes(notesRoot);
-  followSelection(terminal, notes);
+  const focusDetail = followSelection(terminal, notes);
+  mountPalette(shell.palette, { openAgentMenu, focusDetail });
   dropDraftsOfGoneNotes();
   window.addEventListener("blur", () => void flushAndReport());
+
+  followActiveProject();
 
   await Promise.all([
     on("sidebar", (model) => {
@@ -74,9 +90,11 @@ async function start(appRoot: HTMLElement): Promise<void> {
   }
 }
 
+applyPlatformClass(document.documentElement, navigator.userAgent);
+
 const appRoot = document.getElementById("app");
 if (appRoot && "__TAURI_INTERNALS__" in window) {
   void start(appRoot);
 } else if (appRoot) {
-  mountSidebar(appRoot);
+  mountSidebar(buildShell(appRoot).sidebar);
 }

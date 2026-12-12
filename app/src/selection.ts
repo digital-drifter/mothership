@@ -1,22 +1,23 @@
 import { effect } from "@preact/signals-core";
-import type { ProjectSection, Row } from "./ipc";
 import { keepOnly } from "./notes/drafts";
 import type { NotesView } from "./notes/view";
+import { allRows } from "./project";
 import { focusNote, selected, sidebar } from "./state";
 import type { TerminalView } from "./terminal/view";
 
-function rowsOf(project: ProjectSection): Row[] {
-  return [...project.agents, ...project.commands, ...project.terminals, ...project.notes];
-}
-
-/** Shows the selected row in the terminal or the note editor, and hides the other. */
-export function followSelection(terminal: TerminalView, notes: NotesView): void {
+/**
+ * Shows the selected row in the terminal or the note editor, and hides the other. Returns a
+ * function that focuses whichever of the two is showing.
+ */
+export function followSelection(terminal: TerminalView, notes: NotesView): () => void {
+  let showing: TerminalView | NotesView | null = null;
   effect(() => {
     const id = selected.value;
     const model = sidebar.value;
-    const row = id && model ? (model.projects.flatMap(rowsOf).concat(model.other).find((r) => r.id === id) ?? null) : null;
+    const row = id && model ? (allRows(model).find((r) => r.id === id) ?? null) : null;
     const project = row?.kind === "note" ? model?.projects.find((p) => p.notes.some((n) => n.id === row.id)) : null;
     if (row && project) {
+      showing = notes;
       terminal.hide();
       notes.show({ id: row.id, project: project.slug, name: row.name });
       if (focusNote.peek() === row.id) {
@@ -24,13 +25,16 @@ export function followSelection(terminal: TerminalView, notes: NotesView): void 
         focusNote.value = null;
       }
     } else if (row) {
+      showing = terminal;
       notes.hide();
       terminal.show(row);
     } else {
+      showing = null;
       notes.hide();
       terminal.hide();
     }
   });
+  return (): void => showing?.focus();
 }
 
 /** Drops the unsaved text of notes that left the sidebar (deleted, or their project removed). */

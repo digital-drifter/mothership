@@ -50,8 +50,10 @@ const mocks = vi.hoisted(() => {
     FakeChannel,
     FakeTerminal,
     fitSize: { cols: 80, rows: 24 },
+    fitCalls: { propose: 0, fit: 0 },
     confirmAction: vi.fn(async () => true),
     openUrl: vi.fn(async (_url: string): Promise<void> => undefined),
+    fontsReady: vi.fn(async (_fonts?: unknown, _ms?: number, _onLate?: () => void): Promise<void> => undefined),
   };
 });
 
@@ -60,8 +62,11 @@ vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: mocks.openUrl }));
 vi.mock("@xterm/xterm", () => ({ Terminal: mocks.FakeTerminal }));
 vi.mock("@xterm/addon-fit", () => ({
   FitAddon: class {
-    fit(): void {}
+    fit(): void {
+      mocks.fitCalls.fit += 1;
+    }
     proposeDimensions(): { cols: number; rows: number } {
+      mocks.fitCalls.propose += 1;
       return { ...mocks.fitSize };
     }
   },
@@ -75,6 +80,7 @@ vi.mock("@xterm/addon-webgl", () => ({
   },
 }));
 vi.mock("../dialogs", () => ({ confirmAction: mocks.confirmAction }));
+vi.mock("../fonts", () => ({ whenFontsReady: mocks.fontsReady }));
 
 import { banner, connection } from "../state";
 import { decodeFrame } from "./frames";
@@ -136,8 +142,12 @@ beforeEach(() => {
   mocks.confirmAction.mockResolvedValue(true);
   mocks.openUrl.mockClear();
   banner.value = null;
+  mocks.fontsReady.mockReset();
+  mocks.fontsReady.mockResolvedValue(undefined);
   mocks.FakeChannel.instances.length = 0;
   mocks.FakeTerminal.instances.length = 0;
+  mocks.fitCalls.propose = 0;
+  mocks.fitCalls.fit = 0;
   mocks.fitSize.cols = 80;
   mocks.fitSize.rows = 24;
   connection.value = { state: "connected", message: "" };
@@ -306,6 +316,115 @@ describe("terminal view", () => {
     expect(attachSeqs[1]).toBeGreaterThan(attachSeqs[0] ?? 0);
   });
 
+  it("uses JetBrains Mono and the window colours", () => {
+    mount();
+    const options = mocks.FakeTerminal.instances[0]?.options;
+    expect(options?.fontFamily).toMatch(/^"JetBrains Mono"/);
+    expect(options?.fontSize).toBe(13);
+    // jsdom has no dark match, so this is the light theme.
+    expect(options?.theme).toEqual({ background: "#fbfaf8", foreground: "#26231f", cursor: "#26231f" });
+  });
+
+  /** Records every assignment to the terminal's fontFamily option. */
+  function recordFontFamily(): string[] {
+    const options = mocks.FakeTerminal.instances[0]?.options;
+    if (!options) throw new Error("setup");
+    let current = options.fontFamily as string;
+    const assigned: string[] = [];
+    Object.defineProperty(options, "fontFamily", {
+      get: () => current,
+      set: (value: string) => {
+        assigned.push(value);
+        current = value;
+      },
+    });
+    return assigned;
+  }
+
+  it("forces xterm to re-measure and refits once the font is ready", async () => {
+    let fontReady: () => void = () => {};
+    mocks.fontsReady.mockImplementation(() => new Promise<void>((r) => (fontReady = r)));
+    const view = mount();
+    view.show(agent);
+    await flush();
+    const assigned = recordFontFamily();
+    const options = mocks.FakeTerminal.instances[0]?.options;
+    const fitsBefore = mocks.fitCalls.fit;
+    const proposesBefore = mocks.fitCalls.propose;
+    fontReady();
+    await flush();
+    expect(assigned).toHaveLength(2);
+    expect(assigned[0]).not.toMatch(/JetBrains/);
+    expect(assigned[1]).toMatch(/^"JetBrains Mono"/);
+    expect(options?.fontFamily).toMatch(/^"JetBrains Mono"/);
+    expect(mocks.fitCalls.fit).toBeGreaterThan(fitsBefore);
+    expect(mocks.fitCalls.propose).toBeGreaterThan(proposesBefore);
+    expect(calls("resize_terminal")).toHaveLength(0); // same size: nothing sent
+  });
+
+  it("clears the texture atlas when the terminal has one", async () => {
+    let fontReady: () => void = () => {};
+    mocks.fontsReady.mockImplementation(() => new Promise<void>((r) => (fontReady = r)));
+    mount();
+    const term = mocks.FakeTerminal.instances[0] as unknown as { clearTextureAtlas?: () => void };
+    term.clearTextureAtlas = vi.fn();
+    fontReady();
+    await flush();
+    expect(term.clearTextureAtlas).toHaveBeenCalledTimes(1);
+  });
+
+  it("touches nothing when the view was disposed before the font was ready", async () => {
+    let fontReady: () => void = () => {};
+    mocks.fontsReady.mockImplementation(() => new Promise<void>((r) => (fontReady = r)));
+    const view = mount();
+    const assigned = recordFontFamily();
+    const proposesBefore = mocks.fitCalls.propose;
+    view.dispose();
+    fontReady();
+    await flush();
+    expect(assigned).toHaveLength(0);
+    expect(mocks.fitCalls.propose).toBe(proposesBefore);
+  });
+
+  it("re-measures once more when the font arrives after the wait timed out", async () => {
+    let onLate: (() => void) | undefined;
+    mocks.fontsReady.mockImplementation(async (_fonts?: unknown, _ms?: number, late?: () => void) => {
+      onLate = late;
+    });
+    mount();
+    await flush();
+    const assigned = recordFontFamily();
+    expect(onLate).toBeTypeOf("function");
+    onLate?.();
+    expect(assigned).toHaveLength(2);
+    expect(assigned[1]).toMatch(/^"JetBrains Mono"/);
+  });
+
+  it("does not re-measure for a late font once disposed", async () => {
+    let onLate: (() => void) | undefined;
+    mocks.fontsReady.mockImplementation(async (_fonts?: unknown, _ms?: number, late?: () => void) => {
+      onLate = late;
+    });
+    const view = mount();
+    await flush();
+    const assigned = recordFontFamily();
+    view.dispose();
+    onLate?.();
+    expect(assigned).toHaveLength(0);
+  });
+
+  it("sends a resize when the font changes the fitted size", async () => {
+    let fontReady: () => void = () => {};
+    mocks.fontsReady.mockImplementation(() => new Promise<void>((r) => (fontReady = r)));
+    const view = mount();
+    view.show(agent);
+    await flush();
+    mocks.fitSize.cols = 100;
+    fontReady();
+    await flush();
+    expect(calls("resize_terminal")).toEqual([[{ session: "proj-claude", cols: 100, rows: 24 }]]);
+  });
+
   it("tells the backend the view size while nothing is attached", async () => {
     vi.useFakeTimers();
     let observed: (() => void) | undefined;
@@ -319,6 +438,7 @@ describe("terminal view", () => {
         disconnect(): void {}
       },
     );
+    mocks.fontsReady.mockReturnValue(new Promise<void>(() => {})); // only the observer reports here
     mount();
     mocks.fitSize.cols = 90;
     mocks.fitSize.rows = 33;

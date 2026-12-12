@@ -8,11 +8,16 @@ import { WebglAddon } from "@xterm/addon-webgl";
 import { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
 import { confirmAction } from "../dialogs";
+import { whenFontsReady } from "../fonts";
 import { api, type Row } from "../ipc";
 import { banner, connection, sidebar } from "../state";
 import { decodeFrame, type RawMessage } from "./frames";
 
 const RESIZE_DEBOUNCE_MS = 50;
+const FONT_WAIT_MS = 1500;
+const FALLBACK_FONT_FAMILY =
+  'ui-monospace, "SF Mono", Menlo, "Cascadia Mono", Consolas, "Liberation Mono", monospace';
+const TERMINAL_FONT_FAMILY = `"JetBrains Mono", ${FALLBACK_FONT_FAMILY}`;
 const MISMATCH_TEXT =
   "Your sessions are still running in an older daemon. Finish your work in them, then quit.";
 
@@ -56,8 +61,8 @@ export interface TerminalView {
 
 function themeFor(dark: boolean): { background: string; foreground: string; cursor: string } {
   return dark
-    ? { background: "#1e1e1e", foreground: "#e6e6e6", cursor: "#e6e6e6" }
-    : { background: "#ffffff", foreground: "#1e1e1e", cursor: "#1e1e1e" };
+    ? { background: "#191817", foreground: "#ebe8e3", cursor: "#ebe8e3" }
+    : { background: "#fbfaf8", foreground: "#26231f", cursor: "#26231f" };
 }
 
 function button(label: string, onClick: () => void): HTMLButtonElement {
@@ -103,8 +108,7 @@ export function mountTerminal(root: HTMLElement): TerminalView {
   const term = new Terminal({
     scrollback: 10000,
     allowProposedApi: true,
-    fontFamily:
-      'ui-monospace, "SF Mono", Menlo, "Cascadia Mono", Consolas, "Liberation Mono", monospace',
+    fontFamily: TERMINAL_FONT_FAMILY,
     fontSize: 13,
     theme: themeFor(dark?.matches ?? false),
     linkHandler: {
@@ -149,6 +153,7 @@ export function mountTerminal(root: HTMLElement): TerminalView {
   let lastSize: { cols: number; rows: number } | null = null;
   let resizeTimer: ReturnType<typeof setTimeout> | undefined;
   let versionMismatch = false;
+  let disposed = false;
 
   function measure(): { cols: number; rows: number } {
     const proposed = fit.proposeDimensions();
@@ -319,22 +324,37 @@ export function mountTerminal(root: HTMLElement): TerminalView {
   });
   term.onBinary((data) => sendInput(Uint8Array.from(data, (c) => c.charCodeAt(0) & 0xff)));
 
+  /** Re-measures the host and tells the backend when the size changed. */
+  function syncSize(): void {
+    if (!attachedId) {
+      // Nothing attached: keep the size new sessions will start with up to date.
+      const proposed = fit.proposeDimensions();
+      if (proposed) invoke("set_view_size", { ...proposed }).catch(() => {});
+      return;
+    }
+    const size = measure();
+    if (lastSize && size.cols === lastSize.cols && size.rows === lastSize.rows) return;
+    lastSize = size;
+    invoke("resize_terminal", { session: attachedId, ...size }).catch(() => {});
+  }
+
   const observer = new ResizeObserver(() => {
     clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(() => {
-      if (!attachedId) {
-        // Nothing attached: keep the size new sessions will start with up to date.
-        const proposed = fit.proposeDimensions();
-        if (proposed) invoke("set_view_size", { ...proposed }).catch(() => {});
-        return;
-      }
-      const size = measure();
-      if (lastSize && size.cols === lastSize.cols && size.rows === lastSize.rows) return;
-      lastSize = size;
-      invoke("resize_terminal", { session: attachedId, ...size }).catch(() => {});
-    }, RESIZE_DEBOUNCE_MS);
+    resizeTimer = setTimeout(syncSize, RESIZE_DEBOUNCE_MS);
   });
   observer.observe(host);
+  // Cell sizes change once the web font arrives, so fit again then.
+  const remeasure = (): void => {
+    if (disposed) return;
+    // xterm caches the cell size it measured with the fallback font; two real option changes
+    // make it measure again with the web font.
+    term.options.fontFamily = FALLBACK_FONT_FAMILY;
+    term.options.fontFamily = TERMINAL_FONT_FAMILY;
+    term.clearTextureAtlas?.();
+    syncSize();
+  };
+  // A font that arrives after the wait timed out gets one more re-measure.
+  void whenFontsReady(document.fonts, FONT_WAIT_MS, remeasure).then(remeasure);
 
   mismatch.append(
     Object.assign(document.createElement("p"), { textContent: MISMATCH_TEXT }),
@@ -394,6 +414,7 @@ export function mountTerminal(root: HTMLElement): TerminalView {
       term.focus();
     },
     dispose(): void {
+      disposed = true;
       stopWatching();
       observer.disconnect();
       clearTimeout(resizeTimer);

@@ -1,34 +1,17 @@
 const ITEM = '[role="treeitem"]';
 
-function isHidden(item: HTMLElement): boolean {
-  // A summary is visible when its own details' ancestors are open.
-  let from: HTMLElement | null = item.tagName === "SUMMARY" ? item.parentElement?.parentElement ?? null : item.parentElement;
-  while (from) {
-    const details = from.closest("details");
-    if (!details) return false;
-    if (!details.open) return true;
-    from = details.parentElement;
-  }
-  return false;
-}
-
-export function visibleItems(root: HTMLElement): HTMLElement[] {
-  return Array.from(root.querySelectorAll<HTMLElement>(ITEM)).filter((i) => !isHidden(i));
-}
-
-function summaryOf(item: HTMLElement): HTMLElement | null {
-  return item.closest("details")?.querySelector<HTMLElement>(":scope > summary") ?? null;
+function allItems(root: HTMLElement): HTMLElement[] {
+  return Array.from(root.querySelectorAll<HTMLElement>(ITEM));
 }
 
 /** Keeps exactly one tabbable item. Writes only when something is off. */
 export function syncTabindex(root: HTMLElement, preferred?: HTMLElement | null): void {
-  const items = visibleItems(root);
-  const all = Array.from(root.querySelectorAll<HTMLElement>(ITEM));
+  const items = allItems(root);
   const active =
     (preferred && items.includes(preferred) ? preferred : null) ??
     items.find((i) => i.getAttribute("tabindex") === "0") ??
     items[0];
-  for (const item of all) {
+  for (const item of items) {
     const want = item === active ? "0" : "-1";
     if (item.getAttribute("tabindex") !== want) item.setAttribute("tabindex", want);
   }
@@ -56,10 +39,8 @@ export function attachTreeKeys(root: HTMLElement, options: TreeKeyOptions): () =
     const item = (event.target as HTMLElement).closest<HTMLElement>(ITEM);
     if (!item || event.target !== item) return;
     if (event.altKey || event.ctrlKey || event.metaKey) return;
-    const items = visibleItems(root);
+    const items = allItems(root);
     const index = items.indexOf(item);
-    const isSummary = item.tagName === "SUMMARY";
-    const details = isSummary ? (item.parentElement as HTMLDetailsElement) : null;
 
     if (event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey)) {
       event.preventDefault();
@@ -79,20 +60,8 @@ export function attachTreeKeys(root: HTMLElement, options: TreeKeyOptions): () =
       case "End":
         focusItem(items[items.length - 1]);
         break;
-      case "ArrowRight":
-        if (details && !details.open) details.open = true;
-        else if (details) focusItem(visibleItems(root)[index + 1]);
-        break;
-      case "ArrowLeft":
-        if (details?.open) details.open = false;
-        else if (!isSummary) focusItem(summaryOf(item) ?? undefined);
-        break;
       case "Enter":
-        if (isSummary) return; // the browser toggles a focused summary itself
-        item.click();
-        break;
       case " ":
-        if (isSummary) return;
         item.click();
         break;
       default:

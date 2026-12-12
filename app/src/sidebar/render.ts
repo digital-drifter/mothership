@@ -1,7 +1,11 @@
 import { effect } from "@preact/signals-core";
+import { homeDir } from "@tauri-apps/api/path";
 import { api, type ItemKind, type ProjectSection, type Row, type SidebarModel } from "../ipc";
 import { unsaved } from "../notes/drafts";
-import { banner, selected, sidebar } from "../state";
+import { isMac } from "../platform";
+import { allRows, resolveActive, sectionOf, shortenHome } from "../project";
+import { activeProject, banner, OTHER, selected, sidebar } from "../state";
+import { setStatus, statusMark, statusOf } from "../status";
 import {
   addProject,
   newAgent,
@@ -11,14 +15,13 @@ import {
   newTerminal,
   runCommandAction,
   runNoteAction,
-  runProjectAction,
   runSessionAction,
   startCommand,
   stopSession,
 } from "./actions";
 import type Sortable from "sortablejs";
 import { applyOverride, isDragging, makeSortable } from "./drag";
-import { agentPlusMenu, commandMenu, type MenuEntry, noteMenu, popup, projectMenu, sessionMenu } from "./menus";
+import { agentPlusMenu, commandMenu, type MenuEntry, noteMenu, popup, sessionMenu } from "./menus";
 import { attachTreeKeys, syncTabindex } from "./tree-keys";
 
 export { runningSessionCount } from "./actions";
@@ -69,37 +72,6 @@ const GROUPS: { kind: ItemKind; key: "agents" | "commands" | "terminals" | "note
   { kind: "note", key: "notes", title: "Notes", add: "New note" },
 ];
 
-function foldedSlugs(): Set<string> {
-  try {
-    const parsed: unknown = JSON.parse(localStorage.getItem("folded") ?? "[]");
-    return new Set(Array.isArray(parsed) ? parsed.filter((s): s is string => typeof s === "string") : []);
-  } catch {
-    return new Set();
-  }
-}
-
-function setFolded(slug: string, folded: boolean): void {
-  const slugs = foldedSlugs();
-  if (folded) slugs.add(slug);
-  else slugs.delete(slug);
-  try {
-    localStorage.setItem("folded", JSON.stringify([...slugs]));
-  } catch {
-    // Storage unavailable: folding just isn't remembered.
-  }
-}
-
-/** Unfolds a project (remembering it) and scrolls it into view. */
-export function revealProject(slug: string): void {
-  setFolded(slug, false);
-  for (const node of document.querySelectorAll<HTMLDetailsElement>("details.project")) {
-    if (node.dataset.id === slug) {
-      node.open = true;
-      node.scrollIntoView?.({ block: "nearest" });
-    }
-  }
-}
-
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
   className?: string,
@@ -111,21 +83,6 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
-function statusOf(row: Row): { cls: string; label: string } {
-  if (row.busy) return { cls: "spinner", label: "Working" };
-  switch (row.state.state) {
-    case "running":
-      return { cls: "dot running", label: "Running" };
-    case "exited":
-      return {
-        cls: "dot exited",
-        label: row.state.code === null ? "Exited" : `Exited (code ${row.state.code})`,
-      };
-    default:
-      return { cls: "dot not-started", label: "Not started" };
-  }
-}
-
 function makeRow(row: Row, withAction = true): HTMLElement {
   const li = el("li", "row-item");
   li.setAttribute("role", "none");
@@ -133,7 +90,7 @@ function makeRow(row: Row, withAction = true): HTMLElement {
   main.setAttribute("role", "treeitem");
   main.setAttribute("tabindex", "-1");
   main.setAttribute("aria-selected", "false");
-  if (row.kind !== "note") main.append(el("span", "status"));
+  if (row.kind !== "note") main.append(statusMark(row));
   main.append(el("span", "row-name"), el("span", "row-detail"));
   li.append(main);
   if (row.kind === "command" && withAction) {
@@ -144,13 +101,19 @@ function makeRow(row: Row, withAction = true): HTMLElement {
   return li;
 }
 
-/** Flags a note row whose text isn't on disk yet. */
+/** Flags a note row whose text isn't on disk yet. Writes only what differs. */
 function markUnsaved(main: HTMLElement): void {
   const id = main.parentElement?.dataset.id;
   const on = id !== undefined && unsaved.peek().has(id);
-  main.classList.toggle("row-unsaved", on);
-  if (on) main.setAttribute("aria-label", `${main.querySelector(".row-name")?.textContent ?? ""}, unsaved`);
-  else main.removeAttribute("aria-label");
+  if (main.classList.contains("row-unsaved") !== on) main.classList.toggle("row-unsaved", on);
+  const label = on ? `${main.querySelector(".row-name")?.textContent ?? ""}, unsaved` : null;
+  if (main.getAttribute("aria-label") === label) return;
+  if (label === null) main.removeAttribute("aria-label");
+  else main.setAttribute("aria-label", label);
+}
+
+function markUnsavedNotes(root: HTMLElement): void {
+  for (const main of root.querySelectorAll<HTMLElement>('.row[data-kind="note"]')) markUnsaved(main);
 }
 
 function updateRow(li: HTMLElement, row: Row): void {
@@ -166,12 +129,8 @@ function updateRow(li: HTMLElement, row: Row): void {
     return;
   }
   if (!status) return;
-  const { cls, label } = statusOf(row);
-  status.className = `status ${cls}`;
-  status.setAttribute("role", "img");
-  status.setAttribute("aria-label", label);
-  status.title = label;
-  detail.textContent = row.state.state === "exited" && !row.busy ? label : "";
+  setStatus(status, row);
+  detail.textContent = row.state.state === "exited" && !row.busy ? statusOf(row).label : "";
   const action = li.querySelector<HTMLButtonElement>(".row-action");
   if (action) {
     const running = row.state.state === "running";
@@ -205,20 +164,11 @@ function settleOverrides(model: SidebarModel | null): string[] {
 }
 const sortablesOf = new WeakMap<HTMLElement, Sortable[]>();
 
-function makeProject(project: { slug: string }): HTMLElement {
-  const details = el("details", "project");
+/** A project's groups and rows, built once per project and kept while the project exists. */
+function makeProject(slug: string): HTMLElement {
+  const node = el("div", "project");
+  node.dataset.id = slug;
   const sortables: Sortable[] = [];
-  details.open = !foldedSlugs().has(project.slug);
-  const summary = el("summary");
-  summary.setAttribute("role", "treeitem");
-  summary.setAttribute("tabindex", "-1");
-  summary.setAttribute("aria-expanded", String(details.open));
-  summary.append(el("span", "project-name"), el("span", "project-warning", "Folder missing"));
-  details.append(summary);
-  details.addEventListener("toggle", () => {
-    summary.setAttribute("aria-expanded", String(details.open));
-    setFolded(project.slug, !details.open);
-  });
   for (const group of GROUPS) {
     const section = el("div", "group");
     const header = el("div", "group-header");
@@ -233,36 +183,30 @@ function makeProject(project: { slug: string }): HTMLElement {
     list.setAttribute("aria-label", group.title);
     list.dataset.kind = group.kind;
     section.append(header, list);
-    details.append(section);
+    node.append(section);
+    const key = `${slug}:${group.kind}`;
     sortables.push(
       makeSortable(
         list,
-        project.slug,
+        slug,
         group.kind,
-        (ids) => overrides.set(`${project.slug}:${group.kind}`, { ids, saved: false }),
+        (ids) => overrides.set(key, { ids, saved: false }),
         ({ ids, failed }) => {
-        const key = `${project.slug}:${group.kind}`;
-        if (ids && !failed) overrides.set(key, { ids, saved: true });
-        else overrides.delete(key);
-        if (failed) details.dataset.sig = "";
-        hooks.rerender();
-      },
+          if (ids && !failed) overrides.set(key, { ids, saved: true });
+          else overrides.delete(key);
+          if (failed) node.dataset.sig = "";
+          hooks.rerender();
+        },
       ),
     );
   }
-  sortablesOf.set(details, sortables);
-  return details;
+  sortablesOf.set(node, sortables);
+  return node;
 }
 
-function updateProject(details: HTMLElement, project: ProjectSection): void {
-  const name = details.querySelector<HTMLElement>(".project-name");
-  const warning = details.querySelector<HTMLElement>(".project-warning");
-  const summary = details.querySelector<HTMLElement>("summary");
-  if (name && name.textContent !== project.name) name.textContent = project.name;
-  if (warning && warning.hidden === project.folderMissing) warning.hidden = !project.folderMissing;
-  if (summary && summary.title !== project.path) summary.title = project.path;
+function updateProject(node: HTMLElement, project: ProjectSection): void {
   for (const group of GROUPS) {
-    const list = details.querySelector<HTMLElement>(`.group-list[data-kind="${group.kind}"]`);
+    const list = node.querySelector<HTMLElement>(`.group-list[data-kind="${group.kind}"]`);
     if (!list) continue;
     const key = `${project.slug}:${group.kind}`;
     const { rows, settled } = applyOverride(project[group.key], overrides.get(key)?.ids);
@@ -270,12 +214,24 @@ function updateProject(details: HTMLElement, project: ProjectSection): void {
     reconcileRows(list, rows, makeRow, updateRow);
   }
   // A project whose folder is missing can't start sessions.
-  for (const button of details.querySelectorAll<HTMLButtonElement>(".group-add, .row-action")) {
+  for (const button of node.querySelectorAll<HTMLButtonElement>(".group-add, .row-action")) {
     const disabled =
       project.folderMissing &&
       ((button.classList.contains("group-add") && button.dataset.kind !== "note") || button.dataset.action === "start");
     if (button.disabled !== disabled) button.disabled = disabled;
   }
+}
+
+function setText(node: HTMLElement, text: string): void {
+  if (node.textContent !== text) node.textContent = text;
+}
+
+function setHidden(node: HTMLElement, hidden: boolean): void {
+  if (node.hidden !== hidden) node.hidden = hidden;
+}
+
+function setAttr(node: HTMLElement, name: string, value: string): void {
+  if (node.getAttribute(name) !== value) node.setAttribute(name, value);
 }
 
 const hooks: { rerender: () => void } = { rerender: () => undefined };
@@ -284,49 +240,135 @@ function showError(error: unknown): void {
   banner.value = { kind: "error", text: String(error) };
 }
 
-function allRows(model: SidebarModel): Row[] {
-  return [...model.projects.flatMap((p) => [...p.agents, ...p.commands, ...p.terminals, ...p.notes]), ...model.other];
+/** Opens the menu of agents to start in the project (the agents "+" button, and the palette). */
+export async function openAgentMenu(section: ProjectSection, at?: { x: number; y: number }): Promise<void> {
+  try {
+    const { agents } = await api.getSettings();
+    await popup(
+      agentPlusMenu(agents),
+      (id) => {
+        if (id === "custom") void newCustomAgent(section);
+        else {
+          const agent = agents.find((a) => `agent:${a.id}` === id);
+          if (agent) void newAgent(section, agent);
+        }
+      },
+      at,
+    );
+  } catch (error) {
+    showError(error);
+  }
 }
 
-export function mountSidebar(root: HTMLElement): void {
+/**
+ * Shows the active project (or Other sessions) in `root`: a header, then its groups and rows.
+ * On macOS (`mac`) the header is part of the window drag region.
+ */
+export function mountSidebar(root: HTMLElement, mac: boolean = isMac(navigator.userAgent)): void {
+  const head = el("div", "side-head");
+  const name = el("div", "side-name");
+  const path = el("div", "side-path");
+  if (mac) for (const node of [head, name, path]) node.setAttribute("data-tauri-drag-region", "");
+  head.append(name, path);
+
   const tree = el("div", "sidebar-tree");
   tree.setAttribute("role", "tree");
-  tree.setAttribute("aria-label", "Projects");
-  const projectsBox = el("div", "projects");
-  const empty = el("p", "sidebar-empty", "No projects yet");
   const otherBox = el("div", "other-sessions");
-  otherBox.hidden = true;
   const otherList = el("ul", "group-list");
   otherList.setAttribute("role", "group");
   otherList.setAttribute("aria-label", "Other sessions");
-  otherBox.append(el("h3", "group-title", "Other sessions"), otherList);
-  tree.append(projectsBox, otherBox);
+  otherBox.append(otherList);
 
-  const footer = el("div", "sidebar-footer");
+  const empty = el("div", "sidebar-empty");
   const add = el("button", "add-project", "Add Project…");
   add.type = "button";
   add.addEventListener("click", () => void addProject());
-  footer.append(add);
-  root.replaceChildren(tree, empty, footer);
+  empty.append(el("p", undefined, "No projects yet"), add);
+  root.replaceChildren(head, tree, empty);
+
+  /** One element per project, created when first shown; only the shown one is in the tree. */
+  const sections = new Map<string, HTMLElement>();
+  let home: string | null = null;
+  homeDir().then(
+    (dir) => {
+      home = dir;
+      render();
+    },
+    // Without the home folder the full path is shown.
+    () => undefined,
+  );
+
+  function dropGone(model: SidebarModel | null): void {
+    for (const [slug, node] of sections) {
+      if (model?.projects.some((p) => p.slug === slug)) continue;
+      for (const sortable of sortablesOf.get(node) ?? []) sortable.destroy();
+      sortablesOf.delete(node);
+      sections.delete(slug);
+      node.remove();
+    }
+  }
+
+  function sectionNode(project: ProjectSection): HTMLElement {
+    let node = sections.get(project.slug);
+    if (!node) {
+      node = makeProject(project.slug);
+      sections.set(project.slug, node);
+    }
+    const sig = rowSignature(project);
+    if (node.dataset.sig !== sig) {
+      updateProject(node, project);
+      node.dataset.sig = sig;
+    }
+    return node;
+  }
+
+  function renderHead(title: string, project: ProjectSection | null): void {
+    setText(name, title);
+    setAttr(tree, "aria-label", title);
+    setHidden(path, project === null);
+    if (!project) return;
+    setText(path, project.folderMissing ? "Folder missing" : shortenHome(project.path, home));
+    if (path.classList.contains("side-warning") !== project.folderMissing) {
+      path.classList.toggle("side-warning", project.folderMissing);
+    }
+    if (path.title !== project.path) path.title = project.path;
+  }
+
+  /** Puts the focus back in the sidebar after the section that held it left the tree. */
+  function refocus(): void {
+    const target =
+      tree.querySelector<HTMLElement>('.row[aria-selected="true"]') ??
+      tree.querySelector<HTMLElement>('[role="treeitem"][tabindex="0"]') ??
+      root.querySelector<HTMLElement>("button:not(:disabled), [tabindex]");
+    target?.focus();
+  }
 
   function render(): void {
     if (isDragging()) return;
-    const model = sidebar.value;
-    const projects = (model?.projects ?? []).map((p) => ({ ...p, id: p.slug }));
-    const slugs = new Set(projects.map((p) => p.id));
-    for (const child of Array.from(projectsBox.children) as HTMLElement[]) {
-      if (!slugs.has(child.dataset.id ?? "")) {
-        for (const sortable of sortablesOf.get(child) ?? []) sortable.destroy();
-        sortablesOf.delete(child);
-      }
+    const hadFocus = tree.contains(document.activeElement);
+    const model = sidebar.peek();
+    dropGone(model);
+    const shown = model ? resolveActive(model, activeProject.peek()) : null;
+    const project = sectionOf(model, shown);
+    let content: HTMLElement | null = null;
+    if (model && shown === OTHER) {
+      reconcileRows(otherList, model.other, (r) => makeRow(r, false), updateRow);
+      content = otherBox;
+      renderHead("Other sessions", null);
+    } else if (project) {
+      content = sectionNode(project);
+      renderHead(project.name, project);
     }
-    reconcileRows(projectsBox, projects, (p) => makeProject(p), (node, p) => updateProject(node, p));
-    const other = model?.other ?? [];
-    reconcileRows(otherList, other, (r) => makeRow(r, false), updateRow);
-    empty.hidden = projects.length > 0;
-    otherBox.hidden = other.length === 0;
+    if (content && (tree.firstElementChild !== content || tree.childElementCount !== 1)) {
+      tree.replaceChildren(content);
+      // Drafts may have been saved while this section was hidden.
+      markUnsavedNotes(tree);
+    } else if (!content && tree.childElementCount > 0) tree.replaceChildren();
+    setHidden(head, content === null);
+    setHidden(empty, content !== null);
     applySelection();
     syncTabindex(tree);
+    if (hadFocus && !tree.contains(document.activeElement)) refocus();
   }
 
   function applySelection(): void {
@@ -342,12 +384,16 @@ export function mountSidebar(root: HTMLElement): void {
   effect(() => {
     const model = sidebar.value;
     for (const slug of settleOverrides(model)) {
-      const node = Array.from(projectsBox.children).find((c) => (c as HTMLElement).dataset.id === slug);
-      if (node) (node as HTMLElement).dataset.sig = "";
+      const node = sections.get(slug);
+      if (node) node.dataset.sig = "";
     }
     render();
     const id = selected.peek();
     if (model && id && !allRows(model).some((r) => r.id === id)) selected.value = null;
+  });
+  effect(() => {
+    void activeProject.value;
+    render();
   });
   effect(() => {
     void selected.value;
@@ -355,13 +401,11 @@ export function mountSidebar(root: HTMLElement): void {
   });
   effect(() => {
     void unsaved.value;
-    for (const main of tree.querySelectorAll<HTMLElement>('.row[data-kind="note"]')) markUnsaved(main);
+    markUnsavedNotes(tree);
   });
 
-  const sectionFor = (node: HTMLElement): ProjectSection | null => {
-    const slug = node.closest<HTMLElement>("details.project")?.dataset.id;
-    return sidebar.peek()?.projects.find((p) => p.slug === slug) ?? null;
-  };
+  const sectionFor = (node: HTMLElement): ProjectSection | null =>
+    sectionOf(sidebar.peek(), node.closest<HTMLElement>(".project")?.dataset.id ?? null);
   const rowFor = (li: HTMLElement): Row | null => {
     const id = li.dataset.id;
     const model = sidebar.peek();
@@ -373,29 +417,23 @@ export function mountSidebar(root: HTMLElement): void {
 
   async function openMenu(item: HTMLElement, at?: { x: number; y: number }): Promise<void> {
     const section = sectionFor(item);
+    const li = item.closest<HTMLElement>(".row-item");
+    const row = li ? rowFor(li) : null;
+    if (!row) return;
     let entries: MenuEntry[];
     let onPick: (id: string) => void;
-    if (item.tagName === "SUMMARY") {
-      if (!section) return;
-      entries = projectMenu();
-      onPick = (id) => void runProjectAction(id, section);
+    if (row.kind === "note" && section) {
+      entries = noteMenu();
+      onPick = (id) => void runNoteAction(id, section, row);
+    } else if (row.kind === "command" && section) {
+      entries = commandMenu(row, { folderMissing: section.folderMissing });
+      onPick = (id) => void runCommandAction(id, section, row);
     } else {
-      const li = item.closest<HTMLElement>(".row-item");
-      const row = li ? rowFor(li) : null;
-      if (!row) return;
-      if (row.kind === "note" && section) {
-        entries = noteMenu();
-        onPick = (id) => void runNoteAction(id, section, row);
-      } else if (row.kind === "command" && section) {
-        entries = commandMenu(row, { folderMissing: section.folderMissing });
-        onPick = (id) => void runCommandAction(id, section, row);
-      } else {
-        entries = sessionMenu(row, {
-          folderMissing: section?.folderMissing ?? false,
-          orphan: section === null,
-        });
-        onPick = (id) => void runSessionAction(id, row);
-      }
+      entries = sessionMenu(row, {
+        folderMissing: section?.folderMissing ?? false,
+        orphan: section === null,
+      });
+      onPick = (id) => void runSessionAction(id, row);
     }
     try {
       await popup(entries, onPick, at);
@@ -411,18 +449,7 @@ export function mountSidebar(root: HTMLElement): void {
     if (kind === "command") return void newCommand(section);
     if (kind === "terminal") return void newTerminal(section);
     if (kind === "note") return void newNote(section);
-    try {
-      const { agents } = await api.getSettings();
-      await popup(agentPlusMenu(agents), (id) => {
-        if (id === "custom") void newCustomAgent(section);
-        else {
-          const agent = agents.find((a) => `agent:${a.id}` === id);
-          if (agent) void newAgent(section, agent);
-        }
-      });
-    } catch (error) {
-      showError(error);
-    }
+    await openAgentMenu(section);
   }
 
   tree.addEventListener("click", (event) => {
@@ -464,7 +491,7 @@ export function mountSidebar(root: HTMLElement): void {
     let count = 0;
     new MutationObserver((records) => {
       count += records.length;
-    }).observe(tree, { subtree: true, childList: true, attributes: true, characterData: true });
+    }).observe(root, { subtree: true, childList: true, attributes: true, characterData: true });
     setInterval(() => {
       if (count > 0) console.debug(`[sidebar] ${count} DOM mutations in the last 10 s`);
       count = 0;
