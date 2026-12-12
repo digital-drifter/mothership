@@ -40,11 +40,12 @@ function model(projects: ProjectSection[], other: Row[] = []): SidebarModel {
 }
 
 const openAgentMenu = vi.fn(async (_section: ProjectSection) => undefined);
+const focusDetail = vi.fn((): void => undefined);
 
 /** Builds the entries the palette would show, with `m` as the current model. */
 function build(m: SidebarModel, active: string | null): PaletteEntry[] {
   sidebar.value = m;
-  return buildEntries(m, active, { openAgentMenu });
+  return buildEntries(m, active, { openAgentMenu, focusDetail });
 }
 
 function texts(entries: PaletteEntry[], section: PaletteEntry["section"]): string[] {
@@ -63,6 +64,7 @@ beforeEach(() => {
   mocks.startCommand.mockClear();
   mocks.stopSession.mockClear();
   openAgentMenu.mockClear();
+  focusDetail.mockClear();
 });
 
 describe("palette entries", () => {
@@ -96,7 +98,7 @@ describe("palette entries", () => {
   test("with OTHER or no project only Add project and Settings are offered", () => {
     expect(texts(build(model([], [row("x")]), OTHER), "Actions")).toEqual(["Add project…", "Settings…"]);
     expect(texts(build(model([]), null), "Actions")).toEqual(["Add project…", "Settings…"]);
-    expect(texts(buildEntries(null, null, { openAgentMenu }), "Actions")).toEqual(["Add project…", "Settings…"]);
+    expect(texts(buildEntries(null, null, { openAgentMenu, focusDetail }), "Actions")).toEqual(["Add project…", "Settings…"]);
   });
 
   test("Go to lists every row of every project and the other sessions", () => {
@@ -126,11 +128,19 @@ describe("palette entries", () => {
     expect(selected.value).toBe("t2");
   });
 
+  test("a Go to entry focuses the detail after selecting its row", async () => {
+    const e = build(model([project("a", { terminals: [row("t1")] })]), "a");
+    focusDetail.mockImplementation(() => expect(selected.value).toBe("t1"));
+    await entry(e, "go:t1").run();
+    expect(focusDetail).toHaveBeenCalledTimes(1);
+  });
+
   test("a Go to entry whose row is gone does nothing", async () => {
     const e = build(model([project("a", { terminals: [row("t1")] })]), "a");
     sidebar.value = model([project("a")]);
     await entry(e, "go:t1").run();
     expect(selected.value).toBeNull();
+    expect(focusDetail).not.toHaveBeenCalled();
   });
 
   test("ids are unique even when names repeat", () => {

@@ -34,7 +34,6 @@ async function start(appRoot: HTMLElement): Promise<void> {
   mountHeader(shell.header);
   mountSidebar(shell.sidebar);
   mountDeck(shell.deck);
-  mountPalette(shell.palette, { openAgentMenu });
 
   // The sidebar sets `selected` from row clicks; the terminal follows it.
   const terminalRoot = document.createElement("div");
@@ -50,7 +49,8 @@ async function start(appRoot: HTMLElement): Promise<void> {
   shell.detail.append(empty, terminalRoot, notesRoot);
   const terminal = mountTerminal(terminalRoot);
   const notes = mountNotes(notesRoot);
-  followSelection(terminal, notes);
+  const focusDetail = followSelection(terminal, notes);
+  mountPalette(shell.palette, { openAgentMenu, focusDetail });
   dropDraftsOfGoneNotes();
   window.addEventListener("blur", () => void flushAndReport());
 

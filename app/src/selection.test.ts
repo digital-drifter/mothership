@@ -44,6 +44,38 @@ describe("followSelection", () => {
   });
 });
 
+describe("focusing the detail", () => {
+  const terminal = { show: vi.fn(), hide: vi.fn(), focus: vi.fn(), dispose: vi.fn() };
+  const notes = { show: vi.fn(), hide: vi.fn(), focus: vi.fn(), dispose: vi.fn() };
+  const termRow: Row = { ...noteRow, id: "ms-p-term-1", kind: "terminal", name: "shell" };
+  beforeEach(() => {
+    vi.clearAllMocks();
+    selected.value = null;
+    focusNote.value = null;
+    const section = { slug: "p", name: "P", path: "/p", folderMissing: false, agents: [], commands: [], terminals: [termRow], notes: [noteRow] };
+    sidebar.value = { projects: [section], other: [] };
+  });
+
+  it("focuses the terminal for a session and the editor for a note", () => {
+    const focusDetail = followSelection(terminal, notes);
+    selected.value = termRow.id;
+    focusDetail();
+    expect(terminal.focus).toHaveBeenCalledTimes(1);
+    expect(notes.focus).not.toHaveBeenCalled();
+    selected.value = noteRow.id;
+    focusDetail();
+    expect(notes.focus).toHaveBeenCalledTimes(1);
+    expect(terminal.focus).toHaveBeenCalledTimes(1);
+  });
+
+  it("focuses nothing while nothing is shown", () => {
+    const focusDetail = followSelection(terminal, notes);
+    focusDetail();
+    expect(terminal.focus).not.toHaveBeenCalled();
+    expect(notes.focus).not.toHaveBeenCalled();
+  });
+});
+
 describe("dropDraftsOfGoneNotes", () => {
   it("keeps only the drafts of notes still in the sidebar", () => {
     sidebar.value = null;

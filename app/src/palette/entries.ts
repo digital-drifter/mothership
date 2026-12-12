@@ -27,6 +27,8 @@ export interface PaletteEntry {
 
 export interface PaletteDeps {
   openAgentMenu: (section: ProjectSection) => Promise<void>;
+  /** Focuses the terminal or note editor that shows the selected row. */
+  focusDetail: () => void;
 }
 
 /** The project as it is now, not as it was when the palette was built. */
@@ -111,7 +113,7 @@ function projectActions(section: ProjectSection, deps: PaletteDeps): PaletteEntr
   return entries;
 }
 
-function goTo(model: SidebarModel, row: Row): PaletteEntry {
+function goTo(model: SidebarModel, row: Row, deps: PaletteDeps): PaletteEntry {
   const owner = ownerOf(model, row.id);
   const hint = owner === OTHER ? "other" : (sectionOf(model, owner)?.name ?? "");
   return {
@@ -123,7 +125,9 @@ function goTo(model: SidebarModel, row: Row): PaletteEntry {
     row,
     run: () => {
       const now = sidebar.peek();
-      if (now && allRows(now).some((r) => r.id === row.id)) selected.value = row.id;
+      if (!now || !allRows(now).some((r) => r.id === row.id)) return;
+      selected.value = row.id;
+      deps.focusDetail();
     },
   };
 }
@@ -140,7 +144,7 @@ export function buildEntries(
     action("add-project", "", "Add project…", addProject),
     action("settings", "", "Settings…", () => api.openSettings()),
   ];
-  return [...actions, ...(model ? allRows(model).map((r) => goTo(model, r)) : [])];
+  return [...actions, ...(model ? allRows(model).map((r) => goTo(model, r, deps)) : [])];
 }
 
 function matchText(entry: PaletteEntry): string {

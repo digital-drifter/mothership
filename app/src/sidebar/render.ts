@@ -330,8 +330,18 @@ export function mountSidebar(root: HTMLElement): void {
     if (path.title !== project.path) path.title = project.path;
   }
 
+  /** Puts the focus back in the sidebar after the section that held it left the tree. */
+  function refocus(): void {
+    const target =
+      tree.querySelector<HTMLElement>('.row[aria-selected="true"]') ??
+      tree.querySelector<HTMLElement>('[role="treeitem"][tabindex="0"]') ??
+      root.querySelector<HTMLElement>("button:not(:disabled), [tabindex]");
+    target?.focus();
+  }
+
   function render(): void {
     if (isDragging()) return;
+    const hadFocus = tree.contains(document.activeElement);
     const model = sidebar.peek();
     dropGone(model);
     const shown = model ? resolveActive(model, activeProject.peek()) : null;
@@ -354,6 +364,7 @@ export function mountSidebar(root: HTMLElement): void {
     setHidden(empty, content !== null);
     applySelection();
     syncTabindex(tree);
+    if (hadFocus && !tree.contains(document.activeElement)) refocus();
   }
 
   function applySelection(): void {

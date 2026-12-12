@@ -293,6 +293,43 @@ describe("sidebar for one project", () => {
     expect(root.querySelector('[data-id="a1"]')).toBe(rowEl);
   });
 
+  test("switching the project with the focus in the tree focuses the new project's selected row", () => {
+    mount([project("a", { agents: [row("a1")] }), project("b", { agents: [row("b1"), row("b2")] })]);
+    activeProject.value = "a";
+    root.querySelector<HTMLElement>('[data-id="a1"] .row')!.focus();
+    selected.value = "b2";
+    activeProject.value = "b";
+    expect(document.activeElement).toBe(root.querySelector('[data-id="b2"] .row'));
+  });
+
+  test("switching the project with the focus in the tree and nothing selected there focuses its first item", () => {
+    mount([project("a", { agents: [row("a1")] }), project("b", { agents: [row("b1"), row("b2")] })]);
+    activeProject.value = "a";
+    root.querySelector<HTMLElement>('[data-id="a1"] .row')!.focus();
+    selected.value = "a1";
+    activeProject.value = "b";
+    expect(document.activeElement).toBe(root.querySelector('[data-id="b1"] .row'));
+  });
+
+  test("switching to a project with no rows keeps the focus in the sidebar", () => {
+    mount([project("a", { agents: [row("a1")] }), project("b")]);
+    activeProject.value = "a";
+    root.querySelector<HTMLElement>('[data-id="a1"] .row')!.focus();
+    activeProject.value = "b";
+    expect(document.activeElement).not.toBe(document.body);
+    expect(root.contains(document.activeElement)).toBe(true);
+  });
+
+  test("switching the project with the focus outside the tree leaves the focus alone", () => {
+    mount([project("a", { agents: [row("a1")] }), project("b", { agents: [row("b1")] })]);
+    activeProject.value = "a";
+    const elsewhere = document.createElement("button");
+    document.body.append(elsewhere);
+    elsewhere.focus();
+    activeProject.value = "b";
+    expect(document.activeElement).toBe(elsewhere);
+  });
+
   test("a removed project's section is dropped", () => {
     mount([project("a"), project("b")]);
     activeProject.value = "a";

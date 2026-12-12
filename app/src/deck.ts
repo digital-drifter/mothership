@@ -133,9 +133,24 @@ export function mountDeck(root: HTMLElement): void {
 
   effect(() => storeOpen(deckOpen.value));
 
+  /** The first control a keyboard user can reach: a hidden or disabled one is skipped. */
+  const firstControl = (): HTMLButtonElement | undefined =>
+    Array.from(root.querySelectorAll<HTMLButtonElement>("button")).find(
+      (b) => !b.disabled && !b.closest("[hidden]"),
+    );
+
+  // A restored open state is not a toggle: only a later change moves the focus.
+  let wasOpen = deckOpen.peek();
   effect(() => {
     section = sectionOf(sidebar.value, activeProject.value);
-    const shown = deckOpen.value && section !== null;
+    const open = deckOpen.value;
+    const toggled = open !== wasOpen;
+    wasOpen = open;
+    // Checked before `inert` is set, which would drop the focus.
+    if (toggled && !open && root.contains(document.activeElement)) {
+      document.querySelector<HTMLElement>(".header-processes")?.focus();
+    }
+    const shown = open && section !== null;
     root.classList.toggle("open", shown);
     root.toggleAttribute("inert", !shown);
     if (!section) return;
@@ -154,5 +169,7 @@ export function mountDeck(root: HTMLElement): void {
     idleLabel.hidden = idle.length === 0;
     idleList.hidden = idle.length === 0;
     empty.hidden = !none;
+    // The deck is reachable from a terminal, which keeps Tab, only by moving the focus here.
+    if (toggled && shown) firstControl()?.focus({ preventScroll: true });
   });
 }

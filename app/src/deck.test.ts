@@ -163,6 +163,48 @@ describe("the Processes slideout", () => {
     expect(deckOpen.value).toBe(false);
   });
 
+  test("opening it focuses its first enabled control", () => {
+    open(model([project("a", { commands: [cmd("c2", { state: { state: "notStarted" } })] })]));
+    expect(document.activeElement).toBe(root.querySelector(".deck-close"));
+    deckOpen.value = false;
+    sidebar.value = model([project("a", { commands: [cmd("c1")] })]);
+    deckOpen.value = true;
+    expect(document.activeElement).toBe(root.querySelector(".deck-stop-all"));
+  });
+
+  test("a restored open state does not take the focus", () => {
+    const elsewhere = document.createElement("button");
+    document.body.append(elsewhere);
+    elsewhere.focus();
+    localStorage.setItem("deckOpen", "true");
+    sidebar.value = model([project("a", { commands: [cmd("c1")] })]);
+    activeProject.value = "a";
+    mount();
+    expect(root.classList.contains("open")).toBe(true);
+    expect(document.activeElement).toBe(elsewhere);
+  });
+
+  test("closing with the focus inside moves it to the header's Processes button", () => {
+    const processes = document.createElement("button");
+    processes.className = "header-processes";
+    document.body.append(processes);
+    open();
+    expect(root.contains(document.activeElement)).toBe(true);
+    root.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(document.activeElement).toBe(processes);
+  });
+
+  test("closing with the focus elsewhere leaves it there", () => {
+    const processes = document.createElement("button");
+    processes.className = "header-processes";
+    const elsewhere = document.createElement("button");
+    document.body.append(processes, elsewhere);
+    open();
+    elsewhere.focus();
+    deckOpen.value = false;
+    expect(document.activeElement).toBe(elsewhere);
+  });
+
   test("it closes itself when there is no project to show, keeping the stored preference", () => {
     open();
     expect(isInert()).toBe(false);

@@ -41,13 +41,14 @@ function model(projects: ProjectSection[], other: Row[] = []): SidebarModel {
 const mac = isMac(navigator.userAgent);
 const shortcutKeys: KeyboardEventInit = { key: "k", metaKey: mac, ctrlKey: !mac, shiftKey: !mac };
 const openAgentMenu = vi.fn(async (_section: ProjectSection): Promise<void> => undefined);
+const focusDetail = vi.fn((): void => undefined);
 
 let root: HTMLElement;
 
 function mount(m: SidebarModel = model([project("a")])): void {
   sidebar.value = m;
   activeProject.value = m.projects[0]?.slug ?? null;
-  mountPalette(root, { openAgentMenu });
+  mountPalette(root, { openAgentMenu, focusDetail });
 }
 
 /** Mounts with the model, makes its first project active and opens the palette. */
@@ -101,6 +102,7 @@ beforeEach(() => {
   mocks.openSettings.mockReset();
   mocks.openSettings.mockResolvedValue(undefined);
   openAgentMenu.mockClear();
+  focusDetail.mockReset();
   root = document.createElement("div");
   document.body.replaceChildren(root);
 });
@@ -258,6 +260,33 @@ describe("the action palette", () => {
     elsewhere.focus();
     paletteOpen.value = false;
     expect(document.activeElement).toBe(elsewhere);
+  });
+
+  test("choosing a Go to entry leaves the focus on what it selected", async () => {
+    const detail = document.createElement("textarea");
+    const button = document.createElement("button");
+    document.body.append(detail, button);
+    focusDetail.mockImplementation(() => detail.focus());
+    mount(model([project("a", { terminals: [row("t1", { name: "shell" })] })]));
+    button.focus();
+    paletteOpen.value = true;
+    type("shell");
+    key("Enter");
+    await vi.waitFor(() => expect(selected.value).toBe("t1"));
+    await vi.waitFor(() => expect(document.activeElement).toBe(detail));
+  });
+
+  test("choosing an action other than Go to returns the focus to where it was", async () => {
+    const button = document.createElement("button");
+    document.body.append(button);
+    mount();
+    button.focus();
+    paletteOpen.value = true;
+    type("settings");
+    key("Enter");
+    await vi.waitFor(() => expect(mocks.openSettings).toHaveBeenCalled());
+    expect(focusDetail).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(button);
   });
 
   test("a failing action reports to the banner", async () => {
