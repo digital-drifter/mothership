@@ -52,7 +52,7 @@ const mocks = vi.hoisted(() => {
     fitSize: { cols: 80, rows: 24 },
     fitCalls: { propose: 0, fit: 0 },
     confirmAction: vi.fn(async () => true),
-    fontsReady: vi.fn(async (): Promise<void> => undefined),
+    fontsReady: vi.fn(async (_fonts?: unknown, _ms?: number, _onLate?: () => void): Promise<void> => undefined),
   };
 });
 
@@ -380,6 +380,33 @@ describe("terminal view", () => {
     await flush();
     expect(assigned).toHaveLength(0);
     expect(mocks.fitCalls.propose).toBe(proposesBefore);
+  });
+
+  it("re-measures once more when the font arrives after the wait timed out", async () => {
+    let onLate: (() => void) | undefined;
+    mocks.fontsReady.mockImplementation(async (_fonts?: unknown, _ms?: number, late?: () => void) => {
+      onLate = late;
+    });
+    mount();
+    await flush();
+    const assigned = recordFontFamily();
+    expect(onLate).toBeTypeOf("function");
+    onLate?.();
+    expect(assigned).toHaveLength(2);
+    expect(assigned[1]).toMatch(/^"JetBrains Mono"/);
+  });
+
+  it("does not re-measure for a late font once disposed", async () => {
+    let onLate: (() => void) | undefined;
+    mocks.fontsReady.mockImplementation(async (_fonts?: unknown, _ms?: number, late?: () => void) => {
+      onLate = late;
+    });
+    const view = mount();
+    await flush();
+    const assigned = recordFontFamily();
+    view.dispose();
+    onLate?.();
+    expect(assigned).toHaveLength(0);
   });
 
   it("sends a resize when the font changes the fitted size", async () => {

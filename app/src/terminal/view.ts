@@ -327,7 +327,7 @@ export function mountTerminal(root: HTMLElement): TerminalView {
   });
   observer.observe(host);
   // Cell sizes change once the web font arrives, so fit again then.
-  void whenFontsReady(document.fonts, FONT_WAIT_MS).then(() => {
+  const remeasure = (): void => {
     if (disposed) return;
     // xterm caches the cell size it measured with the fallback font; two real option changes
     // make it measure again with the web font.
@@ -335,7 +335,9 @@ export function mountTerminal(root: HTMLElement): TerminalView {
     term.options.fontFamily = TERMINAL_FONT_FAMILY;
     term.clearTextureAtlas?.();
     syncSize();
-  });
+  };
+  // A font that arrives after the wait timed out gets one more re-measure.
+  void whenFontsReady(document.fonts, FONT_WAIT_MS, remeasure).then(remeasure);
 
   mismatch.append(
     Object.assign(document.createElement("p"), { textContent: MISMATCH_TEXT }),
