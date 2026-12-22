@@ -2,9 +2,7 @@ import { LogicalPosition } from "@tauri-apps/api/dpi";
 import { Menu } from "@tauri-apps/api/menu";
 import type { AgentSetting, Row } from "../ipc";
 
-export type MenuEntry =
-  | { kind: "item"; id: string; label: string; enabled: boolean }
-  | { kind: "separator" };
+export type MenuEntry = { kind: "item"; id: string; label: string; enabled: boolean } | { kind: "separator" };
 
 function item(id: string, label: string, enabled = true): MenuEntry {
   return { kind: "item", id, label, enabled };

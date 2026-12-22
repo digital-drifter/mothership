@@ -139,7 +139,12 @@ describe("reconcileRows", () => {
     reconcileRows(list, rows, make, vi.fn());
     const observer = new MutationObserver(() => undefined);
     observer.observe(list, { subtree: true, childList: true, attributes: true, characterData: true });
-    reconcileRows(list, rows.map((r) => ({ ...r })), make, vi.fn());
+    reconcileRows(
+      list,
+      rows.map((r) => ({ ...r })),
+      make,
+      vi.fn(),
+    );
     await Promise.resolve();
     expect(observer.takeRecords()).toHaveLength(0);
     observer.disconnect();
@@ -373,7 +378,12 @@ describe("sidebar for one project", () => {
   });
 
   test("renders groups and rows and selects on click", () => {
-    const cmd = row("p-cmd-dev", { kind: "command", name: "<b>dev</b>", state: { state: "notStarted" }, commandSlug: "dev" });
+    const cmd = row("p-cmd-dev", {
+      kind: "command",
+      name: "<b>dev</b>",
+      state: { state: "notStarted" },
+      commandSlug: "dev",
+    });
     mount([project("p", { name: "Proj", agents: [row("p-agent-1", { busy: true })], commands: [cmd] })]);
     expect(root.querySelector('[role="tree"]')).not.toBeNull();
     expect(root.querySelector('button[aria-label="New agent"]')).not.toBeNull();

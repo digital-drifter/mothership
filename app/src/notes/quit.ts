@@ -11,11 +11,7 @@ const LOSE_TEXT = "Quit anyway and lose the unsaved text?";
 /** Asks whether to quit, given the notes that could not be saved (`null`: saving hung). */
 function askToQuit(failures: SaveFailure[] | null): Promise<boolean> {
   if (failures === null) {
-    return confirmAction(
-      "Couldn't save your notes",
-      `Saving is taking too long.\n\n${LOSE_TEXT}`,
-      "Quit Anyway",
-    );
+    return confirmAction("Couldn't save your notes", `Saving is taking too long.\n\n${LOSE_TEXT}`, "Quit Anyway");
   }
   const [first] = failures;
   if (failures.length === 1 && first) {

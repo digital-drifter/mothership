@@ -232,7 +232,7 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   tab-size: 4;
-  font: 13px/1.55 var(--font-mono);
+  font: 13px / 1.55 var(--font-mono);
   color: var(--text);
   background: var(--bg);
   caret-color: var(--text);
@@ -808,7 +808,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font: 11px/1.5 var(--font-mono);
+  font: 11px / 1.5 var(--font-mono);
   color: var(--muted);
 }
 

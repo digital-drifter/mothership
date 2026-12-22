@@ -7,9 +7,8 @@ const RUNNING_WARNING = "Its process is still running and will be ended.";
 
 /** Number of rows in the section whose process is running. */
 export function runningSessionCount(section: ProjectSection): number {
-  return [...section.agents, ...section.commands, ...section.terminals].filter(
-    (r) => r.state.state === "running",
-  ).length;
+  return [...section.agents, ...section.commands, ...section.terminals].filter((r) => r.state.state === "running")
+    .length;
 }
 
 function isRunning(row: Row): boolean {
@@ -57,7 +56,8 @@ export function removeProject(section: ProjectSection): Promise<void> {
     const count = section.notes.length;
     const parts = [note];
     if (runningSessionCount(section) > 0) parts.push(RUNNING_WARNING);
-    if (count > 0) parts.push(count === 1 ? "Its note is deleted for good." : `Its ${count} notes are deleted for good.`);
+    if (count > 0)
+      parts.push(count === 1 ? "Its note is deleted for good." : `Its ${count} notes are deleted for good.`);
     if (await confirmAction(`Remove ${section.name}?`, parts.join(" "), "Remove")) {
       await api.removeProject(section.slug);
       for (const n of section.notes) discard(n.id);
@@ -80,14 +80,7 @@ export function editCommand(section: ProjectSection, row: Row): Promise<void> {
     const saved = await api.getCommand(section.slug, row.commandSlug);
     const form = await commandForm(saved);
     if (form) {
-      await api.editCommand(
-        section.slug,
-        row.commandSlug,
-        form.name,
-        form.run,
-        form.directory,
-        form.autostart,
-      );
+      await api.editCommand(section.slug, row.commandSlug, form.name, form.run, form.directory, form.autostart);
     }
   });
 }

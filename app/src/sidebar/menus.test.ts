@@ -33,9 +33,7 @@ describe("menu descriptors", () => {
     const stopped = commandMenu(row(), { folderMissing: false });
     expect(labels(stopped)).toEqual(["Start", "Stop", "Restart", "Edit…", "Delete…"]);
     const enabled = (items: ReturnType<typeof commandMenu>): Record<string, boolean> =>
-      Object.fromEntries(
-        items.flatMap((i) => (i.kind === "item" ? [[i.id, i.enabled]] : [])),
-      );
+      Object.fromEntries(items.flatMap((i) => (i.kind === "item" ? [[i.id, i.enabled]] : [])));
     expect(enabled(stopped)).toMatchObject({ start: true, stop: false, restart: false });
     const running = commandMenu(row({ state: { state: "running" } }), { folderMissing: false });
     expect(enabled(running)).toMatchObject({ start: false, stop: true, restart: true });
@@ -100,9 +98,7 @@ describe("popup", () => {
   test("session menu of an orphaned command has no Restart, which would fail", () => {
     const items = sessionMenu(row({ kind: "command" }), { folderMissing: false, orphan: true });
     expect(labels(items)).toEqual(["Rename…", "Close"]);
-    expect(labels(sessionMenu(row({ kind: "agent" }), { folderMissing: false, orphan: true }))).toContain(
-      "Restart",
-    );
+    expect(labels(sessionMenu(row({ kind: "agent" }), { folderMissing: false, orphan: true }))).toContain("Restart");
   });
 
   test("session menu disables Restart when the folder is missing", () => {

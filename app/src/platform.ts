@@ -19,8 +19,6 @@ export function paletteShortcut(mac: boolean): PaletteShortcut {
     typeof event.key === "string" &&
     event.key.toLowerCase() === "k" &&
     !event.altKey &&
-    (mac
-      ? event.metaKey && !event.ctrlKey && !event.shiftKey
-      : event.ctrlKey && event.shiftKey && !event.metaKey);
+    (mac ? event.metaKey && !event.ctrlKey && !event.shiftKey : event.ctrlKey && event.shiftKey && !event.metaKey);
   return { label: mac ? "⌘K" : "Ctrl+Shift+K", matches };
 }

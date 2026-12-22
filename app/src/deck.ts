@@ -16,11 +16,7 @@ export function deckLists(section: ProjectSection): { running: Row[]; idle: Row[
   };
 }
 
-function el<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  className: string,
-  text?: string,
-): HTMLElementTagNameMap[K] {
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
   node.className = className;
   if (text !== undefined) node.textContent = text;
@@ -59,8 +55,7 @@ export function mountDeck(root: HTMLElement): void {
   root.setAttribute("aria-label", "Processes");
 
   let section: ProjectSection | null = null;
-  const rowById = (id: string | undefined): Row | undefined =>
-    section?.commands.find((r) => r.id === id);
+  const rowById = (id: string | undefined): Row | undefined => section?.commands.find((r) => r.id === id);
 
   const runningLabel = el("span", "deck-label", "Running");
   const stopAll = button("deck-stop-all", "Stop all");
@@ -135,9 +130,7 @@ export function mountDeck(root: HTMLElement): void {
 
   /** The first control a keyboard user can reach: a hidden or disabled one is skipped. */
   const firstControl = (): HTMLButtonElement | undefined =>
-    Array.from(root.querySelectorAll<HTMLButtonElement>("button")).find(
-      (b) => !b.disabled && !b.closest("[hidden]"),
-    );
+    Array.from(root.querySelectorAll<HTMLButtonElement>("button")).find((b) => !b.disabled && !b.closest("[hidden]"));
 
   // A restored open state is not a toggle: only a later change moves the focus.
   let wasOpen = deckOpen.peek();

@@ -73,7 +73,11 @@ describe("the Processes slideout", () => {
   test("deckLists splits commands into running and not running", () => {
     const p = project("a", {
       agents: [row("g")],
-      commands: [cmd("c1"), cmd("c2", { state: { state: "notStarted" } }), cmd("c3", { state: { state: "exited", code: 1 } })],
+      commands: [
+        cmd("c1"),
+        cmd("c2", { state: { state: "notStarted" } }),
+        cmd("c3", { state: { state: "exited", code: 1 } }),
+      ],
     });
     expect(deckLists(p).running.map((r) => r.id)).toEqual(["c1"]);
     expect(deckLists(p).idle.map((r) => r.id)).toEqual(["c2", "c3"]);

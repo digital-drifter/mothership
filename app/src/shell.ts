@@ -10,10 +10,7 @@ export interface Shell {
   palette: HTMLElement;
 }
 
-function element<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  id: string,
-): HTMLElementTagNameMap[K] {
+function element<K extends keyof HTMLElementTagNameMap>(tag: K, id: string): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
   node.id = id;
   return node;

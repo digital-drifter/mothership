@@ -28,7 +28,9 @@ test("the other shortcut is Ctrl+Shift+K and leaves Ctrl+K to the shell", () => 
   expect(s.label).toBe("Ctrl+Shift+K");
   expect(s.matches(new KeyboardEvent("keydown", { key: "K", ctrlKey: true, shiftKey: true }))).toBe(true);
   expect(s.matches(new KeyboardEvent("keydown", { key: "k", ctrlKey: true }))).toBe(false);
-  expect(s.matches(new KeyboardEvent("keydown", { key: "K", ctrlKey: true, shiftKey: true, altKey: true }))).toBe(false);
+  expect(s.matches(new KeyboardEvent("keydown", { key: "K", ctrlKey: true, shiftKey: true, altKey: true }))).toBe(
+    false,
+  );
 });
 
 test("the shortcut ignores key events that carry no key", () => {

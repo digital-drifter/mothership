@@ -70,7 +70,11 @@ beforeEach(() => {
 describe("palette entries", () => {
   test("commands get Run when not running, Stop and Restart when running", () => {
     const e = build(
-      model([project("a", { commands: [cmd("c1", { name: "Admin" }), cmd("c2", { name: "Box", state: { state: "notStarted" } })] })]),
+      model([
+        project("a", {
+          commands: [cmd("c1", { name: "Admin" }), cmd("c2", { name: "Box", state: { state: "notStarted" } })],
+        }),
+      ]),
       "a",
     );
     expect(texts(e, "Actions").slice(0, 4)).toEqual(["Stop Admin", "Restart Admin", "Run Box", "Stop all commands"]);
@@ -89,7 +93,9 @@ describe("palette entries", () => {
 
   test("a missing folder leaves out Run, Restart and the New entries except note", () => {
     const e = build(
-      model([project("a", { folderMissing: true, commands: [cmd("c1"), cmd("c2", { state: { state: "notStarted" } })] })]),
+      model([
+        project("a", { folderMissing: true, commands: [cmd("c1"), cmd("c2", { state: { state: "notStarted" } })] }),
+      ]),
       "a",
     );
     expect(texts(e, "Actions")).toEqual(["Stop c1", "Stop all commands", "New note…", "Add project…", "Settings…"]);
@@ -98,7 +104,10 @@ describe("palette entries", () => {
   test("with OTHER or no project only Add project and Settings are offered", () => {
     expect(texts(build(model([], [row("x")]), OTHER), "Actions")).toEqual(["Add project…", "Settings…"]);
     expect(texts(build(model([]), null), "Actions")).toEqual(["Add project…", "Settings…"]);
-    expect(texts(buildEntries(null, null, { openAgentMenu, focusDetail }), "Actions")).toEqual(["Add project…", "Settings…"]);
+    expect(texts(buildEntries(null, null, { openAgentMenu, focusDetail }), "Actions")).toEqual([
+      "Add project…",
+      "Settings…",
+    ]);
   });
 
   test("Go to lists every row of every project and the other sessions", () => {
@@ -147,14 +156,20 @@ describe("palette entries", () => {
     const e = build(
       model([
         project("a", {
-          commands: [cmd("c1", { name: "dev" }), cmd("c2", { name: "dev" }), cmd("c3", { name: "dev", state: { state: "notStarted" } })],
+          commands: [
+            cmd("c1", { name: "dev" }),
+            cmd("c2", { name: "dev" }),
+            cmd("c3", { name: "dev", state: { state: "notStarted" } }),
+          ],
         }),
       ]),
       "a",
     );
     const ids = e.map((x) => x.id);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(ids).toEqual(expect.arrayContaining(["stop:c1", "stop:c2", "restart:c1", "restart:c2", "run:c3", "go:c1", "go:c2"]));
+    expect(ids).toEqual(
+      expect.arrayContaining(["stop:c1", "stop:c2", "restart:c1", "restart:c2", "run:c3", "go:c1", "go:c2"]),
+    );
   });
 
   test("Run and Stop look the command up again and skip it when gone", async () => {
@@ -171,7 +186,9 @@ describe("palette entries", () => {
 
   test("Stop all commands stops each command running now", async () => {
     const e = build(model([project("a", { commands: [cmd("c1"), cmd("c2")] })]), "a");
-    sidebar.value = model([project("a", { commands: [cmd("c1"), cmd("c2", { state: { state: "exited", code: 0 } }), cmd("c3")] })]);
+    sidebar.value = model([
+      project("a", { commands: [cmd("c1"), cmd("c2", { state: { state: "exited", code: 0 } }), cmd("c3")] }),
+    ]);
     await entry(e, "stop-all").run();
     expect(mocks.stopSession.mock.calls.map(([r]) => r.id)).toEqual(["c1", "c3"]);
   });

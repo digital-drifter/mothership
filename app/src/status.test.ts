@@ -8,7 +8,10 @@ function row(over: Partial<Row> = {}): Row {
 
 describe("statusOf", () => {
   test("a busy row is working, whatever its state", () => {
-    expect(statusOf(row({ busy: true, state: { state: "exited", code: 1 } }))).toEqual({ cls: "spinner", label: "Working" });
+    expect(statusOf(row({ busy: true, state: { state: "exited", code: 1 } }))).toEqual({
+      cls: "spinner",
+      label: "Working",
+    });
   });
 
   test("a running row", () => {
@@ -16,7 +19,10 @@ describe("statusOf", () => {
   });
 
   test("an exited row with a code shows the code", () => {
-    expect(statusOf(row({ state: { state: "exited", code: 2 } }))).toEqual({ cls: "dot exited", label: "Exited (code 2)" });
+    expect(statusOf(row({ state: { state: "exited", code: 2 } }))).toEqual({
+      cls: "dot exited",
+      label: "Exited (code 2)",
+    });
   });
 
   test("an exited row without a code", () => {

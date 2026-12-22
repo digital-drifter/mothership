@@ -143,17 +143,13 @@ describe("project rail", () => {
 
   test("right-click on a tile opens the project menu", () => {
     mount([project("a")]);
-    tile("a").dispatchEvent(
-      new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 5, clientY: 5 }),
-    );
+    tile("a").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 5, clientY: 5 }));
     expect(mocks.popup.mock.calls[0]?.[0]).toEqual(projectMenu());
   });
 
   test("picking from the project menu runs the action on that project", () => {
     mount([project("a")]);
-    tile("a").dispatchEvent(
-      new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 5, clientY: 5 }),
-    );
+    tile("a").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 5, clientY: 5 }));
     mocks.popup.mock.calls[0]?.[1]("rename");
     expect(mocks.runProjectAction).toHaveBeenCalledWith("rename", expect.objectContaining({ slug: "a" }));
   });
@@ -162,9 +158,7 @@ describe("project rail", () => {
     mocks.popup.mockRejectedValueOnce(new Error("no menu"));
     const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
     mount([project("a")]);
-    tile("a").dispatchEvent(
-      new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 5, clientY: 5 }),
-    );
+    tile("a").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 5, clientY: 5 }));
     await vi.waitFor(() => expect(banner.value?.kind).toBe("error"));
     expect(banner.value?.text).toContain("no menu");
     expect(logged).not.toHaveBeenCalled();

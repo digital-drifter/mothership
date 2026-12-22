@@ -326,7 +326,9 @@ describe("the action palette", () => {
   });
 
   test("the highlighted entry keeps the highlight when another row's change alters the list", () => {
-    const before = model([project("a", { commands: [cmd("c2", { state: { state: "notStarted" } })], terminals: [row("t1")] })]);
+    const before = model([
+      project("a", { commands: [cmd("c2", { state: { state: "notStarted" } })], terminals: [row("t1")] }),
+    ]);
     open(before);
     while (optionText(highlighted()[0]!) !== "t1") key("ArrowDown");
     const scroll = vi.fn();

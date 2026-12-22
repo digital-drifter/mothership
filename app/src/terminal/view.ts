@@ -15,11 +15,9 @@ import { decodeFrame, type RawMessage } from "./frames";
 
 const RESIZE_DEBOUNCE_MS = 50;
 const FONT_WAIT_MS = 1500;
-const FALLBACK_FONT_FAMILY =
-  'ui-monospace, "SF Mono", Menlo, "Cascadia Mono", Consolas, "Liberation Mono", monospace';
+const FALLBACK_FONT_FAMILY = 'ui-monospace, "SF Mono", Menlo, "Cascadia Mono", Consolas, "Liberation Mono", monospace';
 const TERMINAL_FONT_FAMILY = `"JetBrains Mono", ${FALLBACK_FONT_FAMILY}`;
-const MISMATCH_TEXT =
-  "Your sessions are still running in an older daemon. Finish your work in them, then quit.";
+const MISMATCH_TEXT = "Your sessions are still running in an older daemon. Finish your work in them, then quit.";
 
 export type Overlay =
   | { kind: "none" }
@@ -316,8 +314,7 @@ export function mountTerminal(root: HTMLElement): TerminalView {
   // them apart. Send Shift+Enter as ESC CR (the Alt+Enter encoding), which agent CLIs read as
   // "insert a newline".
   term.attachCustomKeyEventHandler((event: KeyboardEvent): boolean => {
-    const shiftEnter =
-      event.key === "Enter" && event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey;
+    const shiftEnter = event.key === "Enter" && event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey;
     if (!shiftEnter) return true;
     if (event.type === "keydown") sendInput(new Uint8Array([0x1b, 0x0d]));
     return false;

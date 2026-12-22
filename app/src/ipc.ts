@@ -3,10 +3,7 @@ import { type EventCallback, listen, type UnlistenFn } from "@tauri-apps/api/eve
 
 export type ItemKind = "agent" | "command" | "terminal" | "note";
 
-export type RowState =
-  | { state: "notStarted" }
-  | { state: "running" }
-  | { state: "exited"; code: number | null };
+export type RowState = { state: "notStarted" } | { state: "running" } | { state: "exited"; code: number | null };
 
 export interface Row {
   id: string;
@@ -70,10 +67,7 @@ export interface EventMap {
   "quit-requested": null;
 }
 
-export function on<E extends keyof EventMap>(
-  event: E,
-  callback: (payload: EventMap[E]) => void,
-): Promise<UnlistenFn> {
+export function on<E extends keyof EventMap>(event: E, callback: (payload: EventMap[E]) => void): Promise<UnlistenFn> {
   const handler: EventCallback<EventMap[E]> = (e) => callback(e.payload);
   return listen<EventMap[E]>(event, handler);
 }
@@ -83,21 +77,13 @@ export const api = {
   getSettings: (): Promise<SettingsView> => invoke("get_settings"),
   getConnection: (): Promise<ConnectionState> => invoke("get_connection"),
   getStartupMessages: (): Promise<StartupMessage[]> => invoke("get_startup_messages"),
-  setAgentEnabled: (id: string, enabled: boolean): Promise<void> =>
-    invoke("set_agent_enabled", { id, enabled }),
+  setAgentEnabled: (id: string, enabled: boolean): Promise<void> => invoke("set_agent_enabled", { id, enabled }),
   addProject: (path: string): Promise<string> => invoke("add_project", { path }),
-  renameProject: (slug: string, name: string): Promise<void> =>
-    invoke("rename_project", { slug, name }),
-  changeProjectFolder: (slug: string, path: string): Promise<void> =>
-    invoke("change_project_folder", { slug, path }),
+  renameProject: (slug: string, name: string): Promise<void> => invoke("rename_project", { slug, name }),
+  changeProjectFolder: (slug: string, path: string): Promise<void> => invoke("change_project_folder", { slug, path }),
   removeProject: (slug: string): Promise<void> => invoke("remove_project", { slug }),
-  addCommand: (
-    project: string,
-    name: string,
-    run: string,
-    directory: string,
-    autostart: boolean,
-  ): Promise<string> => invoke("add_command", { project, name, run, directory, autostart }),
+  addCommand: (project: string, name: string, run: string, directory: string, autostart: boolean): Promise<string> =>
+    invoke("add_command", { project, name, run, directory, autostart }),
   editCommand: (
     project: string,
     command: string,
@@ -105,37 +91,28 @@ export const api = {
     run: string,
     directory: string,
     autostart: boolean,
-  ): Promise<void> =>
-    invoke("edit_command", { project, command, name, run, directory, autostart }),
-  deleteCommand: (project: string, command: string): Promise<void> =>
-    invoke("delete_command", { project, command }),
-  getCommand: (project: string, command: string): Promise<CommandConfig> =>
-    invoke("get_command", { project, command }),
-  startCommand: (project: string, command: string): Promise<void> =>
-    invoke("start_command", { project, command }),
+  ): Promise<void> => invoke("edit_command", { project, command, name, run, directory, autostart }),
+  deleteCommand: (project: string, command: string): Promise<void> => invoke("delete_command", { project, command }),
+  getCommand: (project: string, command: string): Promise<CommandConfig> => invoke("get_command", { project, command }),
+  startCommand: (project: string, command: string): Promise<void> => invoke("start_command", { project, command }),
   stopSession: (session: string): Promise<void> => invoke("stop_session", { session }),
   restartSession: (session: string): Promise<void> => invoke("restart_session", { session }),
   closeSession: (session: string): Promise<void> => invoke("close_session", { session }),
-  renameSession: (session: string, name: string): Promise<void> =>
-    invoke("rename_session", { session, name }),
+  renameSession: (session: string, name: string): Promise<void> => invoke("rename_session", { session, name }),
   newAgent: (project: string, agentId: string, name: string): Promise<string> =>
     invoke("new_agent", { project, agentId, name }),
   newCustomAgent: (project: string, name: string, run: string): Promise<string> =>
     invoke("new_custom_agent", { project, name, run }),
   newTerminal: (project: string): Promise<string> => invoke("new_terminal", { project }),
-  reorder: (project: string, kind: ItemKind, ids: string[]): Promise<void> =>
-    invoke("reorder", { project, kind, ids }),
+  reorder: (project: string, kind: ItemKind, ids: string[]): Promise<void> => invoke("reorder", { project, kind, ids }),
   reconnect: (): Promise<void> => invoke("reconnect"),
   restartDaemon: (): Promise<void> => invoke("restart_daemon"),
   openSettings: (): Promise<void> => invoke("open_settings"),
-  addNote: (project: string, name: string): Promise<string> =>
-    invoke("add_note", { project, name }),
+  addNote: (project: string, name: string): Promise<string> => invoke("add_note", { project, name }),
   renameNote: (project: string, note: string, name: string): Promise<void> =>
     invoke("rename_note", { project, note, name }),
-  deleteNote: (project: string, note: string): Promise<void> =>
-    invoke("delete_note", { project, note }),
-  readNote: (project: string, note: string): Promise<string> =>
-    invoke("read_note", { project, note }),
+  deleteNote: (project: string, note: string): Promise<void> => invoke("delete_note", { project, note }),
+  readNote: (project: string, note: string): Promise<string> => invoke("read_note", { project, note }),
   writeNote: (project: string, note: string, text: string): Promise<void> =>
     invoke("write_note", { project, note, text }),
   quit: (): Promise<void> => invoke("quit"),

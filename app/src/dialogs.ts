@@ -176,11 +176,7 @@ export function customAgent(): Promise<{ name: string; run: string } | null> {
   });
 }
 
-export function confirmAction(
-  message: string,
-  detail: string | undefined,
-  okLabel: string,
-): Promise<boolean> {
+export function confirmAction(message: string, detail: string | undefined, okLabel: string): Promise<boolean> {
   return ask(detail ?? message, {
     title: message,
     kind: "warning",

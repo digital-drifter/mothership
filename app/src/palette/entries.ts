@@ -133,11 +133,7 @@ function goTo(model: SidebarModel, row: Row, deps: PaletteDeps): PaletteEntry {
 }
 
 /** The palette's entries: actions for the active project, then every row to go to. */
-export function buildEntries(
-  model: SidebarModel | null,
-  active: string | null,
-  deps: PaletteDeps,
-): PaletteEntry[] {
+export function buildEntries(model: SidebarModel | null, active: string | null, deps: PaletteDeps): PaletteEntry[] {
   const section = sectionOf(model, active);
   const actions = [
     ...(section ? projectActions(section, deps) : []),

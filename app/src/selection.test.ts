@@ -32,7 +32,16 @@ describe("followSelection", () => {
 
   it("focuses a new note even when the sidebar already lists it", async () => {
     followSelection(terminal, notes);
-    const section = { slug: "p", name: "P", path: "/p", folderMissing: false, agents: [], commands: [], terminals: [], notes: [noteRow] };
+    const section = {
+      slug: "p",
+      name: "P",
+      path: "/p",
+      folderMissing: false,
+      agents: [],
+      commands: [],
+      terminals: [],
+      notes: [noteRow],
+    };
     sidebar.value = { projects: section ? [section] : [], other: [] };
     vi.mocked(dialogs.promptText).mockResolvedValue("Ideas");
     vi.mocked(api.addNote).mockResolvedValue(noteRow.id);
@@ -52,7 +61,16 @@ describe("focusing the detail", () => {
     vi.clearAllMocks();
     selected.value = null;
     focusNote.value = null;
-    const section = { slug: "p", name: "P", path: "/p", folderMissing: false, agents: [], commands: [], terminals: [termRow], notes: [noteRow] };
+    const section = {
+      slug: "p",
+      name: "P",
+      path: "/p",
+      folderMissing: false,
+      agents: [],
+      commands: [],
+      terminals: [termRow],
+      notes: [noteRow],
+    };
     sidebar.value = { projects: [section], other: [] };
   });
 
@@ -83,7 +101,16 @@ describe("dropDraftsOfGoneNotes", () => {
     dropDraftsOfGoneNotes();
     expect(keepOnly).not.toHaveBeenCalled();
     const other: Row = { ...noteRow, id: "ms-q-note-2" };
-    const section = (slug: string, notes: Row[]) => ({ slug, name: slug, path: "/", folderMissing: false, agents: [], commands: [], terminals: [], notes });
+    const section = (slug: string, notes: Row[]) => ({
+      slug,
+      name: slug,
+      path: "/",
+      folderMissing: false,
+      agents: [],
+      commands: [],
+      terminals: [],
+      notes,
+    });
     sidebar.value = { projects: [section("p", [noteRow]), section("q", [other])], other: [] };
     expect(keepOnly).toHaveBeenLastCalledWith(new Set([noteRow.id, other.id]));
     sidebar.value = { projects: [section("q", [other])], other: [] };

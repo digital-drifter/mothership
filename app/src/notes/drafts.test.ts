@@ -1,7 +1,18 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import { api } from "../ipc";
 import { banner } from "../state";
-import { draftOf, discard, edit, flush, flushAndReport, keepOnly, resetDrafts, retitle, SAVE_DELAY_MS, unsaved } from "./drafts";
+import {
+  draftOf,
+  discard,
+  edit,
+  flush,
+  flushAndReport,
+  keepOnly,
+  resetDrafts,
+  retitle,
+  SAVE_DELAY_MS,
+  unsaved,
+} from "./drafts";
 
 vi.mock("../ipc", () => ({ api: { writeNote: vi.fn() } }));
 

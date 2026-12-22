@@ -307,9 +307,7 @@ describe("terminal view", () => {
     await flush();
     view.hide();
     await flush();
-    const seqs = [...calls("attach_terminal"), ...calls("detach_terminal")].map(
-      (c) => (c[0] as { seq: number }).seq,
-    );
+    const seqs = [...calls("attach_terminal"), ...calls("detach_terminal")].map((c) => (c[0] as { seq: number }).seq);
     expect(seqs).toHaveLength(3);
     expect(new Set(seqs).size).toBe(3);
     const attachSeqs = calls("attach_terminal").map((c) => (c[0] as { seq: number }).seq);
@@ -630,16 +628,10 @@ describe("terminal view", () => {
     mount();
     connection.value = { state: "versionMismatch", message: "x" };
     const text = root.querySelector(".term-mismatch")?.textContent ?? "";
-    expect(text).toContain(
-      "Your sessions are still running in an older daemon. Finish your work in them, then quit.",
-    );
+    expect(text).toContain("Your sessions are still running in an older daemon. Finish your work in them, then quit.");
     root.querySelector<HTMLButtonElement>(".term-mismatch button")?.click();
     await flush();
-    expect(mocks.confirmAction).toHaveBeenCalledWith(
-      expect.any(String),
-      expect.any(String),
-      "Restart Daemon",
-    );
+    expect(mocks.confirmAction).toHaveBeenCalledWith(expect.any(String), expect.any(String), "Restart Daemon");
     expect(calls("restart_daemon")).toHaveLength(1);
     connection.value = { state: "connected", message: "" };
     expect(root.querySelector(".term-mismatch")?.hasAttribute("hidden")).toBe(true);

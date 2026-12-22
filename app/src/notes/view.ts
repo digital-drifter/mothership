@@ -31,8 +31,7 @@ export function mountNotes(root: HTMLElement): NotesView {
   // Tab would move focus out of the editor and take the cursor with it; in a scratchpad it
   // indents. Shift+Tab is left alone so the keyboard can still leave the editor.
   const onKeyDown = (event: KeyboardEvent): void => {
-    const plainTab =
-      event.key === "Tab" && !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey;
+    const plainTab = event.key === "Tab" && !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey;
     if (!plainTab || area.readOnly || !shown) return;
     event.preventDefault();
     // execCommand keeps the edit in the undo history and fires `input` itself.

@@ -9,7 +9,17 @@ function row(id: string, over: Partial<Row> = {}): Row {
 }
 
 function project(slug: string, over: Partial<ProjectSection> = {}): ProjectSection {
-  return { slug, name: slug, path: `/${slug}`, folderMissing: false, agents: [], commands: [], terminals: [], notes: [], ...over };
+  return {
+    slug,
+    name: slug,
+    path: `/${slug}`,
+    folderMissing: false,
+    agents: [],
+    commands: [],
+    terminals: [],
+    notes: [],
+    ...over,
+  };
 }
 
 function model(projects: ProjectSection[], other: Row[] = []): SidebarModel {
@@ -36,7 +46,9 @@ beforeEach(() => {
 
 describe("header text", () => {
   test("headerText names the selected row, its kind and its project", () => {
-    const m = model([project("es", { name: "EventSprout", commands: [row("c", { kind: "command", name: "Dev Server" })] })]);
+    const m = model([
+      project("es", { name: "EventSprout", commands: [row("c", { kind: "command", name: "Dev Server" })] }),
+    ]);
     expect(headerText(m, "c", "es")).toEqual({ name: "Dev Server", context: "command · EventSprout" });
   });
 
@@ -48,7 +60,10 @@ describe("header text", () => {
   });
 
   test("headerText with nothing selected is the project name alone", () => {
-    expect(headerText(model([project("es", { name: "EventSprout" })]), null, "es")).toEqual({ name: "EventSprout", context: "" });
+    expect(headerText(model([project("es", { name: "EventSprout" })]), null, "es")).toEqual({
+      name: "EventSprout",
+      context: "",
+    });
     expect(headerText(null, null, null)).toEqual({ name: "", context: "" });
   });
 });
