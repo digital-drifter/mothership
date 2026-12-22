@@ -1,15 +1,22 @@
 import { api, type ProjectSection, type Row, type SidebarModel } from "../ipc";
-import { allRows, ownerOf, sectionOf } from "../project";
-import { OTHER, selected, sidebar } from "../state";
+import { allRows, openProject, ownerOf, sectionOf } from "../project";
 import {
   addProject,
+  closeSession,
+  deleteCommand,
+  deleteNote,
+  editCommand,
   newCommand,
   newNote,
   newTerminal,
+  renameNote,
+  renameProject,
+  renameSession,
   restartSession,
   startCommand,
   stopSession,
 } from "../sidebar/actions";
+import { deckOpen, findOpen, OTHER, selected, sidebar } from "../state";
 
 export interface PaletteEntry {
   /** Stable and unique: "run:<rowId>", "stop-all", "new-note", "go:<rowId>", … */
@@ -110,7 +117,59 @@ function projectActions(section: ProjectSection, deps: PaletteDeps): PaletteEntr
   if (usable) {
     entries.push(action("new-agent", "New", "agent…", onSection(slug, deps.openAgentMenu)));
   }
+  entries.push(
+    action("processes", deckOpen.peek() ? "Hide" : "Show", "Processes", () => {
+      deckOpen.value = !deckOpen.peek();
+    }),
+    action("rename-project", "Rename", "project…", onSection(slug, renameProject)),
+  );
   return entries;
+}
+
+/** Actions on the selected row, beyond the run, stop and restart every command already has. */
+function selectedActions(model: SidebarModel, id: string | null): PaletteEntry[] {
+  const row = allRows(model).find((r) => r.id === id);
+  if (!row) return [];
+  const section = sectionOf(model, ownerOf(model, row.id));
+  const on = (verb: string, act: (row: Row, section: ProjectSection | null) => Promise<void>): PaletteEntry =>
+    action(`${verb.toLowerCase()}:${row.id}`, verb, row.name, async () => {
+      const now = sidebar.peek();
+      const found = now && allRows(now).find((r) => r.id === row.id);
+      if (found) await act(found, sectionOf(now, ownerOf(now, row.id)));
+    });
+  const inProject =
+    (act: (section: ProjectSection, row: Row) => Promise<void>) =>
+    async (r: Row, s: ProjectSection | null): Promise<void> => {
+      if (s) await act(s, r);
+    };
+  if (row.kind === "note") return [on("Rename", inProject(renameNote)), on("Delete", inProject(deleteNote))];
+  const find = action("find", "Find", "in terminal…", () => {
+    findOpen.value = true;
+  });
+  if (row.kind === "command" && section) {
+    return [find, on("Edit", inProject(editCommand)), on("Delete", inProject(deleteCommand))];
+  }
+  return [
+    find,
+    on("Rename", renameSession),
+    ...(row.kind !== "command" && !section?.folderMissing ? [on("Restart", restartSession)] : []),
+    on("Close", closeSession),
+  ];
+}
+
+function goToProject(section: ProjectSection): PaletteEntry {
+  const slug = section.slug;
+  return {
+    id: `project:${slug}`,
+    section: "Go to",
+    verb: "",
+    label: section.name,
+    hint: "project",
+    row: null,
+    run: () => {
+      if (currentSection(slug)) openProject(slug);
+    },
+  };
 }
 
 function goTo(model: SidebarModel, row: Row, deps: PaletteDeps): PaletteEntry {
@@ -132,15 +191,17 @@ function goTo(model: SidebarModel, row: Row, deps: PaletteDeps): PaletteEntry {
   };
 }
 
-/** The palette's entries: actions for the active project, then every row to go to. */
+/** The palette's entries: actions for the active project, then every project and row to go to. */
 export function buildEntries(model: SidebarModel | null, active: string | null, deps: PaletteDeps): PaletteEntry[] {
   const section = sectionOf(model, active);
   const actions = [
     ...(section ? projectActions(section, deps) : []),
+    ...(model ? selectedActions(model, selected.peek()) : []),
     action("add-project", "", "Add project…", addProject),
     action("settings", "", "Settings…", () => api.openSettings()),
   ];
-  return [...actions, ...(model ? allRows(model).map((r) => goTo(model, r, deps)) : [])];
+  if (!model) return actions;
+  return [...actions, ...model.projects.map(goToProject), ...allRows(model).map((r) => goTo(model, r, deps))];
 }
 
 function matchText(entry: PaletteEntry): string {

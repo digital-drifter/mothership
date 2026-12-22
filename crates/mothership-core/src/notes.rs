@@ -145,7 +145,7 @@ impl Notes {
         let id = self.resolve(project, note)?;
         match std::fs::read(self.file(project, &id)) {
             Ok(bytes) => String::from_utf8(bytes).map_err(|_| {
-                AppError::Invalid(format!("note file {id}.txt is not valid UTF-8 text"))
+                AppError::Invalid(format!("The note file {id}.txt is not valid UTF-8 text."))
             }),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(String::new()),
             Err(e) => Err(e.into()),

@@ -9,6 +9,7 @@ vi.mock("./sidebar/actions", async (importOriginal) => ({
   startCommand: mocks.startCommand,
   stopSession: mocks.stopSession,
 }));
+
 import { deckLists, mountDeck } from "./deck";
 import type { ProjectSection, Row, SidebarModel } from "./ipc";
 import { activeProject, deckOpen, OTHER, selected, sidebar } from "./state";
@@ -137,9 +138,11 @@ describe("the Processes slideout", () => {
     expect(root.querySelector<HTMLButtonElement>(".deck-run")!.disabled).toBe(true);
   });
 
-  test("an exited command shows its exit detail", () => {
+  test("an exited command shows its exit only on the status mark", () => {
     open(model([project("a", { commands: [cmd("c3", { state: { state: "exited", code: 1 } })] })]));
-    expect(root.querySelector(".deck-detail")?.textContent).toBe("Exited (code 1)");
+    const item = root.querySelector(".deck-item");
+    expect(item?.textContent).not.toContain("Exited");
+    expect(item?.querySelector(".status")?.getAttribute("aria-label")).toBe("Exited (code 1)");
   });
 
   test("Stop all stops every running command and is hidden when none run", () => {

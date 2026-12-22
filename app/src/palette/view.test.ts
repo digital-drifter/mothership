@@ -7,6 +7,7 @@ vi.mock("../ipc", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../ipc")>();
   return { ...actual, api: { ...actual.api, openSettings: mocks.openSettings } };
 });
+
 import type { ProjectSection, Row, SidebarModel } from "../ipc";
 import { isMac } from "../platform";
 import { activeProject, banner, paletteOpen, selected, sidebar } from "../state";
@@ -307,8 +308,7 @@ describe("the action palette", () => {
 
   test("the list is rebuilt when the model changes while open and the highlight stays in range", () => {
     open(model([project("a", { commands: [cmd("c1"), cmd("c2")] })]));
-    for (let i = 0; i < 20; i++) key("ArrowUp"); // somewhere near the end: "New command…"
-    expect(optionText(highlighted()[0]!)).toBe("command…");
+    while (optionText(highlighted()[0]!) !== "command…") key("ArrowDown");
     sidebar.value = model([project("a")]);
     expect(root.querySelectorAll('[role="option"][aria-selected="true"]')).toHaveLength(1);
     expect(options().some((o) => optionText(o) === "c1")).toBe(false);
@@ -322,7 +322,7 @@ describe("the action palette", () => {
     expect(optionText(highlighted()[0]!)).toBe("c2");
     sidebar.value = model([project("a")]);
     expect(highlighted()).toEqual([options()[options().length - 1]]);
-    expect(optionText(highlighted()[0]!)).toBe("Settings…");
+    expect(optionText(highlighted()[0]!)).toBe("a"); // the project's own entry
   });
 
   test("the highlighted entry keeps the highlight when another row's change alters the list", () => {

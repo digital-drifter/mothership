@@ -1,7 +1,9 @@
-import { confirmAction, customAgent, editCommand as commandForm, pickFolder, promptText } from "../dialogs";
+import { editCommand as commandForm, confirmAction, customAgent, pickFolder, promptText } from "../dialogs";
 import { type AgentSetting, api, type ProjectSection, type Row } from "../ipc";
+import { setStopping } from "../marks";
 import { discard } from "../notes/drafts";
-import { banner, focusNote, selected } from "../state";
+import { openRow, sectionOf, setActiveProject } from "../project";
+import { banner, selected, sidebar, stopping } from "../state";
 
 const RUNNING_WARNING = "Its process is still running and will be ended.";
 
@@ -24,10 +26,28 @@ async function guarded(action: () => Promise<void>): Promise<void> {
   }
 }
 
+/** Fetches the sidebar now, so something just created can be shown without waiting for a push. */
+async function refreshSidebar(): Promise<void> {
+  try {
+    sidebar.value = await api.getSidebar();
+  } catch {
+    // The next push brings it.
+  }
+}
+
+/** Shows a row that was just created, with the focus in it. */
+async function reveal(id: string): Promise<void> {
+  await refreshSidebar();
+  openRow(id);
+}
+
 export function addProject(): Promise<void> {
   return guarded(async () => {
     const path = await pickFolder();
-    if (path) await api.addProject(path);
+    if (!path) return;
+    const slug = await api.addProject(path);
+    await refreshSidebar();
+    setActiveProject(slug);
   });
 }
 
@@ -68,9 +88,11 @@ export function removeProject(section: ProjectSection): Promise<void> {
 export function newCommand(section: ProjectSection): Promise<void> {
   return guarded(async () => {
     const form = await commandForm();
-    if (form) {
-      await api.addCommand(section.slug, form.name, form.run, form.directory, form.autostart);
-    }
+    if (!form) return;
+    const slug = await api.addCommand(section.slug, form.name, form.run, form.directory, form.autostart);
+    await refreshSidebar();
+    const added = sectionOf(sidebar.peek(), section.slug)?.commands.find((c) => c.commandSlug === slug);
+    if (added) openRow(added.id);
   });
 }
 
@@ -102,11 +124,27 @@ export function startCommand(section: ProjectSection, row: Row): Promise<void> {
 }
 
 export function stopSession(row: Row): Promise<void> {
-  return guarded(() => api.stopSession(row.id));
+  return guarded(async () => {
+    if (stopping.peek().has(row.id)) return;
+    setStopping(row.id, true);
+    try {
+      await api.stopSession(row.id);
+      // So the row goes straight from stopping to exited.
+      await refreshSidebar();
+    } finally {
+      setStopping(row.id, false);
+    }
+  });
 }
 
 export function restartSession(row: Row): Promise<void> {
-  return guarded(() => api.restartSession(row.id));
+  return guarded(async () => {
+    // A command is meant to be restarted; an agent or a terminal holds work that would be lost.
+    if (isRunning(row) && row.kind !== "command") {
+      if (!(await confirmAction(`Restart ${row.name}?`, RUNNING_WARNING, "Restart"))) return;
+    }
+    await api.restartSession(row.id);
+  });
 }
 
 export function closeSession(row: Row): Promise<void> {
@@ -139,20 +177,20 @@ export function newAgent(section: ProjectSection, agent: AgentSetting): Promise<
       value: agent.name,
       confirm: "Create",
     });
-    if (name) selected.value = await api.newAgent(section.slug, agent.id, name);
+    if (name) await reveal(await api.newAgent(section.slug, agent.id, name));
   });
 }
 
 export function newCustomAgent(section: ProjectSection): Promise<void> {
   return guarded(async () => {
     const form = await customAgent();
-    if (form) selected.value = await api.newCustomAgent(section.slug, form.name, form.run);
+    if (form) await reveal(await api.newCustomAgent(section.slug, form.name, form.run));
   });
 }
 
 export function newTerminal(section: ProjectSection): Promise<void> {
   return guarded(async () => {
-    selected.value = await api.newTerminal(section.slug);
+    await reveal(await api.newTerminal(section.slug));
   });
 }
 
@@ -160,10 +198,7 @@ export function newNote(section: ProjectSection): Promise<void> {
   return guarded(async () => {
     const name = await promptText({ title: "New Note", label: "Name", confirm: "Create" });
     if (!name) return;
-    const id = await api.addNote(section.slug, name);
-    // Focus is requested first: selecting runs the view update at once.
-    focusNote.value = id;
-    selected.value = id;
+    await reveal(await api.addNote(section.slug, name));
   });
 }
 

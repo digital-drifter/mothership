@@ -68,9 +68,12 @@ pub async fn connect_and_pump(app: &AppHandle) -> Result<(), AppError> {
     // startup connect or a later Reconnect or Restart Daemon.
     if state.take_autostart()
         && let Ok(manager) = state.manager()
-        && let Err(e) = manager.autostart(state.view_size()).await
     {
-        crate::report(app, "error", format!("Autostart failed: {e}"));
+        match manager.autostart(state.view_size()).await {
+            Ok(failures) if failures.is_empty() => {}
+            Ok(failures) => crate::report(app, "error", failures.join("\n")),
+            Err(e) => crate::report(app, "error", format!("Autostart failed: {e}")),
+        }
     }
     Ok(())
 }
@@ -203,15 +206,12 @@ pub async fn refresh_once(app: &AppHandle) {
         }
         emit
     };
-    if !emit {
-        return;
-    }
     let projects: Vec<(String, String)> = model
         .projects
         .iter()
         .map(|p| (p.slug.clone(), p.name.clone()))
         .collect();
-    if let Err(e) = app.emit("sidebar", model) {
+    if emit && let Err(e) = app.emit("sidebar", model) {
         tracing::warn!("could not emit sidebar: {e}");
     }
     let menu_changed = *lock(&state.menu_projects) != projects;

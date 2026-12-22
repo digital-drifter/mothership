@@ -1,8 +1,9 @@
 import { batch, effect } from "@preact/signals-core";
 import type { ProjectSection, Row, SidebarModel } from "./ipc";
-import { activeProject, OTHER, selected, sidebar } from "./state";
+import { activeProject, focusRow, OTHER, selected, sidebar } from "./state";
 
 const STORAGE_KEY = "activeProject";
+const ROWS_KEY = "lastRows";
 
 /** The last row selected in each project (or OTHER), so switching back restores it. */
 const lastRow = new Map<string, string>();
@@ -56,6 +57,44 @@ function stored(): string | null {
   }
 }
 
+/** Records the row as the one last selected in its project, for this run and the next. */
+function remember(model: SidebarModel, id: string): string | null {
+  const owner = ownerOf(model, id);
+  if (!owner || lastRow.get(owner) === id) return owner;
+  lastRow.set(owner, id);
+  try {
+    localStorage.setItem(ROWS_KEY, JSON.stringify(Object.fromEntries(lastRow)));
+  } catch {
+    // Storage is only a convenience.
+  }
+  return owner;
+}
+
+function loadRemembered(): void {
+  lastRow.clear();
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(ROWS_KEY) ?? "{}");
+    if (typeof saved !== "object" || saved === null) return;
+    for (const [slug, id] of Object.entries(saved)) if (typeof id === "string") lastRow.set(slug, id);
+  } catch {
+    // Unreadable or unavailable: nothing is remembered.
+  }
+}
+
+/** Selects the row and gives the focus to its terminal or editor, once the sidebar lists it. */
+export function openRow(id: string): void {
+  batch(() => {
+    focusRow.value = id;
+    selected.value = id;
+  });
+}
+
+/** Shows the project and gives the focus to the row that becomes selected in it. */
+export function openProject(slug: string): void {
+  setActiveProject(slug);
+  focusRow.value = selected.peek();
+}
+
 /** Selects the row last selected in the project if it still exists, else its first row, else nothing. */
 function selectIn(model: SidebarModel | null, slug: string | null): void {
   const rows = model ? rowsIn(model, slug) : [];
@@ -75,15 +114,33 @@ export function setActiveProject(slug: string): void {
 
 /** Starts keeping `activeProject` valid and in step with `selected`; returns a function that stops it. */
 export function followActiveProject(): () => void {
-  lastRow.clear();
+  loadRemembered();
   let first = true;
+  /** The row to select again after a launch, until it is listed or something else is selected. */
+  let restore: { slug: string; id: string } | null = null;
   const stopModel = effect(() => {
     const model = sidebar.value;
     if (!model) return;
     const current = activeProject.peek();
     const wanted = current ?? (first ? stored() : null);
-    first = false;
     const resolved = resolveActive(model, wanted);
+    if (first && resolved) {
+      const id = lastRow.get(resolved);
+      if (id) restore = { slug: resolved, id };
+    }
+    first = false;
+    const chosen = selected.peek();
+    // A row selected before the sidebar listed it has no owner until now.
+    if (chosen) remember(model, chosen);
+    if (chosen || (restore && restore.slug !== resolved)) restore = null;
+    // Sessions are listed only once the daemon is connected, which can be a few models later.
+    if (restore && ownerOf(model, restore.id) === restore.slug) {
+      const { id } = restore;
+      restore = null;
+      activeProject.value = resolved;
+      openRow(id);
+      return;
+    }
     if (resolved === current) return;
     activeProject.value = resolved;
     store(resolved);
@@ -93,9 +150,8 @@ export function followActiveProject(): () => void {
     const id = selected.value;
     const model = sidebar.peek();
     if (!id || !model) return;
-    const owner = ownerOf(model, id);
+    const owner = remember(model, id);
     if (!owner) return;
-    lastRow.set(owner, id);
     if (owner !== activeProject.peek()) {
       activeProject.value = owner;
       store(owner);
@@ -107,10 +163,30 @@ export function followActiveProject(): () => void {
   };
 }
 
-/** The first two letters of a project name, lower case, for its rail tile. */
+function wordsOf(name: string): string[][] {
+  return name
+    .split(/[\s._-]+/)
+    .filter((word) => word !== "")
+    .map((word) => Array.from(word.toLowerCase()));
+}
+
+/** A project's rail label: the initials of its first two words, or its first two letters. */
 export function tileLabel(name: string): string {
-  const letters = Array.from(name).filter((c) => c.trim() !== "");
-  return letters.slice(0, 2).join("").toLowerCase() || "?";
+  const [first, second] = wordsOf(name);
+  if (!first) return "?";
+  return (second ? [first[0], second[0]] : first.slice(0, 2)).join("");
+}
+
+/** The rail labels of all projects: one that is already taken moves on to a later letter. */
+export function tileLabels(names: string[]): string[] {
+  const taken = new Set<string>();
+  return names.map((name) => {
+    const [head, ...rest] = wordsOf(name).flat();
+    const options = [tileLabel(name), ...rest.map((letter) => `${head}${letter}`)];
+    const label = options.find((option) => !taken.has(option)) ?? options[0] ?? "?";
+    taken.add(label);
+    return label;
+  });
 }
 
 /** Replaces a leading home folder with `~`. */

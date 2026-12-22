@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from "vitest";
-import type { ProjectSection, Row, SidebarModel } from "./ipc";
 import { headerText, mountHeader } from "./header";
+import type { ProjectSection, Row, SidebarModel } from "./ipc";
 import { isMac, paletteShortcut } from "./platform";
 import { activeProject, deckOpen, OTHER, paletteOpen, selected, sidebar } from "./state";
 

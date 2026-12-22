@@ -31,7 +31,12 @@ pub async fn get_sidebar(state: State<'_, AppState>) -> Result<SidebarModel, App
     let computed = compute_sidebar(&state).await;
     match computed.error {
         Some(e) => Err(e),
-        None => Ok(computed.model),
+        None => {
+            // What the UI now shows: if this was already out of date, the next refresh differs
+            // from it and is sent.
+            *lock(&state.last_sidebar) = Some(computed.model.clone());
+            Ok(computed.model)
+        }
     }
 }
 

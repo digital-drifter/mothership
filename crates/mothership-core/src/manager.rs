@@ -22,6 +22,9 @@ use crate::sidebar::commands_to_start;
 /// How long a stopped session gets to end on its own before it is killed.
 pub const STOP_GRACE: Duration = Duration::from_secs(5);
 
+/// How often a stopping session is checked, so Stop is done as soon as the program has ended.
+const STOP_POLL: Duration = Duration::from_millis(100);
+
 /// Holds a name in a set until dropped, so a cancelled future never leaves it stuck.
 struct InFlight<'a> {
     set: &'a Mutex<HashSet<String>>,
@@ -221,19 +224,27 @@ impl SessionManager {
         }
         let pid = info.pid;
         client.interrupt(session).await?;
-        tokio::time::sleep(self.stop_grace).await;
-        let still_running = client
-            .list()
-            .await?
-            .iter()
-            .any(|s| s.name == session && s.pid == pid && s.exit.is_none());
-        if still_running {
-            match client.terminate(session).await.map_err(AppError::from) {
-                Err(AppError::Daemon(m)) if m.starts_with("unknown op") => {
-                    client.kill(session).await?;
-                }
-                other => other?,
+        let deadline = tokio::time::Instant::now() + self.stop_grace;
+        loop {
+            let left = deadline.saturating_duration_since(tokio::time::Instant::now());
+            tokio::time::sleep(left.min(STOP_POLL)).await;
+            let still_running = client
+                .list()
+                .await?
+                .iter()
+                .any(|s| s.name == session && s.pid == pid && s.exit.is_none());
+            if !still_running {
+                return Ok(());
             }
+            if tokio::time::Instant::now() >= deadline {
+                break;
+            }
+        }
+        match client.terminate(session).await.map_err(AppError::from) {
+            Err(AppError::Daemon(m)) if m.starts_with("unknown op") => {
+                client.kill(session).await?;
+            }
+            other => other?,
         }
         Ok(())
     }
@@ -390,18 +401,30 @@ impl SessionManager {
         Ok(session)
     }
 
-    pub async fn autostart(&self, size: (u16, u16)) -> Result<(), AppError> {
+    /// Starts the commands set to start automatically. Returns a line for each that could not.
+    pub async fn autostart(&self, size: (u16, u16)) -> Result<Vec<String>, AppError> {
         let config = self.config();
         let sessions = self.sessions().await?;
         let todo = commands_to_start(&config, &sessions, &|p| Path::new(p).is_dir());
+        let mut failures = Vec::new();
         for (project, command) in todo {
             match self.start_command(&project, &command, size).await {
                 Err(AppError::Disconnected) => return Err(AppError::Disconnected),
-                Err(e) => tracing::warn!("autostart of {project}/{command} failed: {e}"),
+                Err(e) => {
+                    tracing::warn!("autostart of {project}/{command} failed: {e}");
+                    let name = config
+                        .projects
+                        .iter()
+                        .filter(|p| p.slug == project)
+                        .flat_map(|p| p.commands.iter().map(move |c| (p, c)))
+                        .find(|(_, c)| c.slug == command)
+                        .map_or(command, |(p, c)| format!("{} ({})", c.name, p.name));
+                    failures.push(format!("Couldn't start {name}: {e}"));
+                }
                 Ok(()) => {}
             }
         }
-        Ok(())
+        Ok(failures)
     }
 
     pub async fn kill_orphan_commands(&self, sessions: &[SessionInfo]) -> Result<(), AppError> {

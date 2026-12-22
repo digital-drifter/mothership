@@ -1,22 +1,23 @@
 import "./tokens.css";
 import "./styles.css";
-import { applyPlatformClass } from "./platform";
-import { mountBanner } from "./banner";
-import { handleMenu } from "./menu";
-import { api, on } from "./ipc";
 import { effect } from "@preact/signals-core";
-import { banner, connection, selected, sidebar } from "./state";
-import { dropDraftsOfGoneNotes, followSelection } from "./selection";
-import { followActiveProject } from "./project";
+import { mountBanner } from "./banner";
 import { mountDeck } from "./deck";
 import { mountHeader } from "./header";
-import { mountRail } from "./rail";
-import { buildShell } from "./shell";
-import { mountPalette } from "./palette/view";
-import { mountSidebar, openAgentMenu } from "./sidebar/render";
+import { api, on } from "./ipc";
+import { followAttention } from "./marks";
+import { handleMenu } from "./menu";
 import { flushAndReport } from "./notes/drafts";
 import { listenForQuit } from "./notes/quit";
 import { mountNotes } from "./notes/view";
+import { mountPalette } from "./palette/view";
+import { applyPlatformClass } from "./platform";
+import { followActiveProject } from "./project";
+import { mountRail } from "./rail";
+import { dropDraftsOfGoneNotes, followSelection } from "./selection";
+import { buildShell } from "./shell";
+import { mountSidebar, openAgentMenu } from "./sidebar/render";
+import { banner, connection, selected, sidebar } from "./state";
 import { mountTerminal } from "./terminal/view";
 
 async function start(appRoot: HTMLElement): Promise<void> {
@@ -55,6 +56,7 @@ async function start(appRoot: HTMLElement): Promise<void> {
   window.addEventListener("blur", () => void flushAndReport());
 
   followActiveProject();
+  followAttention();
 
   await Promise.all([
     on("sidebar", (model) => {

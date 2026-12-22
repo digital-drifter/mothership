@@ -1,9 +1,9 @@
-import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../ipc";
 import { banner } from "../state";
 import {
-  draftOf,
   discard,
+  draftOf,
   edit,
   flush,
   flushAndReport,

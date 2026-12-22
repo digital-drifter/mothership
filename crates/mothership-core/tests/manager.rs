@@ -32,6 +32,10 @@ fn is_powershell(shell: &Shell) -> bool {
 
 impl Fixture {
     async fn new(commands: Vec<(&str, &str)>) -> Fixture {
+        Fixture::with_grace(commands, Duration::from_millis(500)).await
+    }
+
+    async fn with_grace(commands: Vec<(&str, &str)>, grace: Duration) -> Fixture {
         let daemon = InProcDaemon::start().await;
         let (client, incoming) = daemon.client().await;
         std::mem::forget(incoming);
@@ -73,7 +77,7 @@ impl Fixture {
             shell.clone(),
             store.clone(),
             tmp.path().join("home"),
-            Duration::from_millis(500),
+            grace,
         );
         Fixture {
             daemon,
@@ -268,6 +272,36 @@ async fn close_removes_order_entry_of_an_already_gone_session() {
         f.store.lock().unwrap().config().projects[0]
             .terminal_order
             .is_empty()
+    );
+    f.finish().await;
+}
+
+#[tokio::test]
+async fn stop_returns_as_soon_as_the_program_ends() {
+    let f = Fixture::with_grace(vec![], Duration::from_secs(30)).await;
+    f.manager
+        .add_command("p", "Web", f.ready_sleep(), "", false)
+        .unwrap();
+    f.manager.start_command("p", "web", SIZE).await.unwrap();
+    f.wait_capture("ms-p-cmd-web", "READY").await;
+    let started = Instant::now();
+    f.manager.stop("ms-p-cmd-web").await.unwrap();
+    assert!(started.elapsed() < Duration::from_secs(10));
+    assert!(f.only_session().await.exit.is_some());
+    f.finish().await;
+}
+
+#[tokio::test]
+async fn autostart_reports_the_commands_that_could_not_start() {
+    let f = Fixture::new(vec![]).await;
+    f.manager
+        .add_command("p", "Web", f.ready_sleep(), "gone", true)
+        .unwrap();
+    let failures = f.manager.autostart(SIZE).await.unwrap();
+    assert_eq!(failures.len(), 1, "{failures:?}");
+    assert!(
+        failures[0].starts_with("Couldn't start Web ("),
+        "{failures:?}"
     );
     f.finish().await;
 }

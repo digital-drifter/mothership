@@ -2,7 +2,7 @@ import { effect } from "@preact/signals-core";
 import { keepOnly } from "./notes/drafts";
 import type { NotesView } from "./notes/view";
 import { allRows } from "./project";
-import { focusNote, selected, sidebar } from "./state";
+import { focusRow, selected, sidebar } from "./state";
 import type { TerminalView } from "./terminal/view";
 
 /**
@@ -20,10 +20,6 @@ export function followSelection(terminal: TerminalView, notes: NotesView): () =>
       showing = notes;
       terminal.hide();
       notes.show({ id: row.id, project: project.slug, name: row.name });
-      if (focusNote.peek() === row.id) {
-        notes.focus();
-        focusNote.value = null;
-      }
     } else if (row) {
       showing = terminal;
       notes.hide();
@@ -32,6 +28,12 @@ export function followSelection(terminal: TerminalView, notes: NotesView): () =>
       showing = null;
       notes.hide();
       terminal.hide();
+    }
+    // Read here so asking again for the row already shown focuses it too.
+    if (row && focusRow.value === row.id) {
+      focusRow.value = null;
+      // With no program to type into, the focus stays on what was clicked.
+      if (row.kind === "note" || row.state.state === "running") showing?.focus();
     }
   });
   return (): void => showing?.focus();

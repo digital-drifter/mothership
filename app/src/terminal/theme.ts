@@ -1,0 +1,51 @@
+import type { ITheme } from "@xterm/xterm";
+
+// Every colour a program prints as text keeps 4.5:1 on its background, except the one that is
+// meant to be close to it (white on light, black on dark), which keeps 3:1. See theme.test.ts.
+export const LIGHT_THEME = {
+  background: "#fbfaf8",
+  foreground: "#26231f",
+  cursor: "#26231f",
+  cursorAccent: "#fbfaf8",
+  selectionBackground: "#d5dbe6",
+  black: "#26231f",
+  red: "#b3261e",
+  green: "#2f7032",
+  yellow: "#805900",
+  blue: "#2a5db0",
+  magenta: "#8a3d8f",
+  cyan: "#0b6e78",
+  white: "#8a857c",
+  brightBlack: "#69645c",
+  brightRed: "#c5362c",
+  brightGreen: "#2e7a33",
+  brightYellow: "#8f6200",
+  brightBlue: "#3568c4",
+  brightMagenta: "#9c4aa1",
+  brightCyan: "#0d7581",
+  brightWhite: "#7d786f",
+} as const satisfies ITheme;
+
+export const DARK_THEME = {
+  background: "#191817",
+  foreground: "#ebe8e3",
+  cursor: "#ebe8e3",
+  cursorAccent: "#191817",
+  selectionBackground: "#3d4454",
+  black: "#6f6a62",
+  red: "#f2827a",
+  green: "#7fc983",
+  yellow: "#e0b75c",
+  blue: "#85abf0",
+  magenta: "#d696da",
+  cyan: "#6cc5cf",
+  white: "#d6d2cb",
+  brightBlack: "#99948c",
+  brightRed: "#ff9d95",
+  brightGreen: "#9be09f",
+  brightYellow: "#f2cd7a",
+  brightBlue: "#a5c3fa",
+  brightMagenta: "#e8b1ec",
+  brightCyan: "#8fdce5",
+  brightWhite: "#ffffff",
+} as const satisfies ITheme;

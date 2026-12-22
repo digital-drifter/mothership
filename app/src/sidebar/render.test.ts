@@ -20,6 +20,7 @@ vi.mock("./drag", async (importOriginal) => {
   mocks.makeSortable.mockImplementation(original.makeSortable);
   return { ...original, makeSortable: mocks.makeSortable };
 });
+
 import type { ProjectSection, Row, SidebarModel } from "../ipc";
 import { activeProject, OTHER, selected, sidebar } from "../state";
 import { applyOverride } from "./drag";
@@ -402,10 +403,23 @@ describe("sidebar for one project", () => {
     expect(root.querySelector('[data-id="p-agent-1"] .row')?.getAttribute("aria-selected")).toBe("true");
   });
 
-  test("an exited row shows its exit as detail text", () => {
-    mount([project("p", { agents: [row("p-a", { state: { state: "exited", code: 2 } })] })]);
-    expect(root.querySelector('[data-id="p-a"] .row-detail')?.textContent).toBe("Exited (code 2)");
-    expect(root.querySelector('[data-id="p-a"] .status')?.getAttribute("aria-label")).toBe("Exited (code 2)");
+  test("exited agents and commands show their exit only on the status mark, terminals also as text", () => {
+    const state = { state: "exited", code: 2 } as const;
+    mount([
+      project("p", {
+        agents: [row("p-a", { state })],
+        commands: [row("p-c", { kind: "command", state, commandSlug: "dev" })],
+        terminals: [row("p-t", { kind: "terminal", state })],
+      }),
+    ]);
+    const detail = (id: string): string | null | undefined =>
+      root.querySelector(`[data-id="${id}"] .row-detail`)?.textContent;
+    expect(detail("p-a")).toBe("");
+    expect(detail("p-c")).toBe("");
+    expect(detail("p-t")).toBe("Exited (code 2)");
+    for (const id of ["p-a", "p-c", "p-t"]) {
+      expect(root.querySelector(`[data-id="${id}"] .status`)?.getAttribute("aria-label")).toBe("Exited (code 2)");
+    }
   });
 
   test("selected is cleared when its row disappears", () => {

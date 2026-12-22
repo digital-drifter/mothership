@@ -2,7 +2,14 @@ name: CI
 
 on:
   push:
+    branches: [main]
   pull_request:
+  # The release workflow runs these checks before it builds anything.
+  workflow_call:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   CARGO_TERM_COLOR: always
@@ -37,7 +44,7 @@ jobs:
         run: rustup toolchain install
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: app/package-lock.json
       - uses: Swatinem/rust-cache@v2
@@ -48,6 +55,9 @@ jobs:
       - name: Install npm dependencies
         working-directory: app
         run: npm ci
+      - name: Lint and formatting
+        working-directory: app
+        run: npm run lint
       - name: Frontend tests
         working-directory: app
         run: npm test

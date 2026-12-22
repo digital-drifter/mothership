@@ -17,15 +17,18 @@ pub enum AppError {
 impl fmt::Display for AppError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            AppError::Io(m) => write!(f, "i/o error: {m}"),
-            AppError::Config(m) => write!(f, "settings error: {m}"),
+            AppError::Io(m) => write!(f, "{m}"),
+            AppError::Config(m) => write!(f, "Settings: {m}"),
             AppError::Daemon(m) => write!(f, "{m}"),
-            AppError::Disconnected => write!(f, "the session daemon is not connected"),
+            AppError::Disconnected => write!(f, "Not connected to the session daemon."),
             AppError::VersionMismatch { daemon } => {
-                write!(f, "the session daemon speaks protocol {daemon}")
+                write!(
+                    f,
+                    "The running session daemon is a different version (protocol {daemon})."
+                )
             }
-            AppError::NotFound(m) => write!(f, "not found: {m}"),
-            AppError::Invalid(m) => write!(f, "invalid: {m}"),
+            AppError::NotFound(m) => write!(f, "Couldn't find {m}."),
+            AppError::Invalid(m) => write!(f, "{m}"),
         }
     }
 }
@@ -74,6 +77,6 @@ mod tests {
     #[test]
     fn serializes_as_display_string() {
         let json = serde_json::to_string(&AppError::NotFound("x".into())).unwrap();
-        assert_eq!(json, "\"not found: x\"");
+        assert_eq!(json, "\"Couldn't find x.\"");
     }
 }

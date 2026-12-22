@@ -40,6 +40,7 @@ const mocks = vi.hoisted(() => {
     onBinary(handler: (d: string) => void): void {
       this.binaryHandler = handler;
     }
+    hasSelection = (): boolean => false;
     keyHandler: (e: KeyboardEvent) => boolean = () => true;
     attachCustomKeyEventHandler(handler: (e: KeyboardEvent) => boolean): void {
       this.keyHandler = handler;
@@ -71,6 +72,7 @@ vi.mock("@xterm/addon-fit", () => ({
     }
   },
 }));
+vi.mock("./find", () => ({ mountFind: () => () => undefined }));
 vi.mock("@xterm/addon-unicode11", () => ({ Unicode11Addon: class {} }));
 vi.mock("@xterm/addon-web-links", () => ({ WebLinksAddon: class {} }));
 vi.mock("@xterm/addon-webgl", () => ({
@@ -82,7 +84,7 @@ vi.mock("@xterm/addon-webgl", () => ({
 vi.mock("../dialogs", () => ({ confirmAction: mocks.confirmAction }));
 vi.mock("../fonts", () => ({ whenFontsReady: mocks.fontsReady }));
 
-import { banner, connection } from "../state";
+import { banner, connection, sidebar } from "../state";
 import { decodeFrame } from "./frames";
 import { mountTerminal, overlayFor, type TerminalView } from "./view";
 
@@ -314,13 +316,35 @@ describe("terminal view", () => {
     expect(attachSeqs[1]).toBeGreaterThan(attachSeqs[0] ?? 0);
   });
 
+  it("can't start a command whose project folder is missing", () => {
+    const idle: Row = { ...command, state: { state: "notStarted" } };
+    sidebar.value = {
+      projects: [
+        {
+          slug: "p",
+          name: "P",
+          path: "/p",
+          folderMissing: true,
+          agents: [],
+          commands: [idle],
+          terminals: [],
+          notes: [],
+        },
+      ],
+      other: [],
+    };
+    mount().show(idle);
+    expect(root.querySelector<HTMLButtonElement>(".term-bar button")?.disabled).toBe(true);
+    sidebar.value = null;
+  });
+
   it("uses JetBrains Mono and the window colours", () => {
     mount();
     const options = mocks.FakeTerminal.instances[0]?.options;
     expect(options?.fontFamily).toMatch(/^"JetBrains Mono"/);
     expect(options?.fontSize).toBe(13);
     // jsdom has no dark match, so this is the light theme.
-    expect(options?.theme).toEqual({ background: "#fbfaf8", foreground: "#26231f", cursor: "#26231f" });
+    expect(options?.theme).toMatchObject({ background: "#fbfaf8", foreground: "#26231f", cursor: "#26231f" });
   });
 
   /** Records every assignment to the terminal's fontFamily option. */

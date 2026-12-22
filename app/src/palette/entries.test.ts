@@ -9,8 +9,9 @@ vi.mock("../sidebar/actions", async (importOriginal) => ({
   startCommand: mocks.startCommand,
   stopSession: mocks.stopSession,
 }));
+
 import type { ProjectSection, Row, SidebarModel } from "../ipc";
-import { OTHER, selected, sidebar } from "../state";
+import { activeProject, deckOpen, OTHER, selected, sidebar } from "../state";
 import { buildEntries, filterEntries, type PaletteEntry } from "./entries";
 
 function row(id: string, over: Partial<Row> = {}): Row {
@@ -86,6 +87,8 @@ describe("palette entries", () => {
       "New command…",
       "New note…",
       "New agent…",
+      "Show Processes",
+      "Rename project…",
       "Add project…",
       "Settings…",
     ]);
@@ -98,7 +101,15 @@ describe("palette entries", () => {
       ]),
       "a",
     );
-    expect(texts(e, "Actions")).toEqual(["Stop c1", "Stop all commands", "New note…", "Add project…", "Settings…"]);
+    expect(texts(e, "Actions")).toEqual([
+      "Stop c1",
+      "Stop all commands",
+      "New note…",
+      "Show Processes",
+      "Rename project…",
+      "Add project…",
+      "Settings…",
+    ]);
   });
 
   test("with OTHER or no project only Add project and Settings are offered", () => {
@@ -110,7 +121,41 @@ describe("palette entries", () => {
     ]);
   });
 
-  test("Go to lists every row of every project and the other sessions", () => {
+  test("the selected row's own actions follow the project's", () => {
+    const m = model([
+      project("a", {
+        agents: [row("g")],
+        commands: [cmd("c")],
+        terminals: [row("t", { kind: "terminal" })],
+        notes: [row("n", { kind: "note" })],
+      }),
+    ]);
+    const offered = (id: string): string[] => {
+      selected.value = id;
+      const all = texts(build(m, "a"), "Actions");
+      return all.slice(all.indexOf("Rename project…") + 1, all.indexOf("Add project…"));
+    };
+    expect(offered("g")).toEqual(["Find in terminal…", "Rename g", "Restart g", "Close g"]);
+    expect(offered("t")).toEqual(["Find in terminal…", "Rename t", "Restart t", "Close t"]);
+    expect(offered("c")).toEqual(["Find in terminal…", "Edit c", "Delete c"]);
+    expect(offered("n")).toEqual(["Rename n", "Delete n"]);
+  });
+
+  test("Show Processes toggles the slideout", async () => {
+    deckOpen.value = false;
+    await entry(build(model([project("a")]), "a"), "processes").run();
+    expect(deckOpen.value).toBe(true);
+    expect(texts(build(model([project("a")]), "a"), "Actions")).toContain("Hide Processes");
+    deckOpen.value = false;
+  });
+
+  test("a project entry shows that project, even one without rows", async () => {
+    const e = build(model([project("a", { terminals: [row("t1")] }), project("b")]), "a");
+    await entry(e, "project:b").run();
+    expect(activeProject.value).toBe("b");
+  });
+
+  test("Go to lists every project, then every row and the other sessions", () => {
     const e = build(
       model(
         [
@@ -122,6 +167,8 @@ describe("palette entries", () => {
       "a",
     );
     expect(e.filter((x) => x.section === "Go to").map((x) => [x.label, x.hint])).toEqual([
+      ["Alpha", "project"],
+      ["Beta", "project"],
       ["a1", "Alpha"],
       ["n", "Alpha"],
       ["b1", "Beta"],

@@ -1,4 +1,5 @@
 mod commands;
+mod logging;
 mod menu;
 mod pump;
 mod state;
@@ -13,6 +14,7 @@ use mothership_core::config::{ConfigStore, MothershipConfig};
 use mothership_core::error::AppError;
 use mothership_core::import::{ImportOutcome, import_once, swift_config_path};
 use tauri::{AppHandle, Emitter, Manager, WindowEvent};
+use tauri_plugin_window_state::StateFlags;
 
 use crate::state::{AppState, StartupMessage, lock};
 
@@ -300,7 +302,33 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(
+            tauri_plugin_window_state::Builder::default()
+                // Not whether it is visible: on macOS a closed window is only hidden, and a
+                // launch must show it.
+                .with_state_flags(
+                    StateFlags::SIZE
+                        | StateFlags::POSITION
+                        | StateFlags::MAXIMIZED
+                        | StateFlags::FULLSCREEN,
+                )
+                .with_denylist(&["settings"])
+                .build(),
+        )
         .setup(|app| {
+            // Managed so that it lives, and writes the last lines, until the app ends.
+            match app
+                .path()
+                .app_log_dir()
+                .map_err(|e| e.to_string())
+                .and_then(|d| logging::init(&d))
+            {
+                Ok(guard) => {
+                    app.manage(guard);
+                }
+                Err(e) => eprintln!("no log file: {e}"),
+            }
+            tracing::info!(version = %app.package_info().version, INSTANCE, "app starting");
             let config_dir = app.path().app_config_dir()?;
             let home = app.path().home_dir()?;
             let (store, outcome, error, load_error) =

@@ -1,13 +1,22 @@
 import type { Row } from "./ipc";
 
+/** Codes of a program that ended because it was asked to: Ctrl-C and SIGTERM, on Unix and Windows. */
+const STOPPED_CODES = [130, 143, -1073741510];
+
+function failed(code: number | null): boolean {
+  return code !== null && code !== 0 && !STOPPED_CODES.includes(code);
+}
+
 export function statusOf(row: Row): { cls: string; label: string } {
+  if (row.stopping) return { cls: "spinner", label: "Stopping" };
   if (row.busy) return { cls: "spinner", label: "Working" };
+  if (row.attention) return { cls: "dot attention", label: "Waiting for you" };
   switch (row.state.state) {
     case "running":
       return { cls: "dot running", label: "Running" };
     case "exited":
       return {
-        cls: "dot exited",
+        cls: failed(row.state.code) ? "dot failed" : "dot exited",
         label: row.state.code === null ? "Exited" : `Exited (code ${row.state.code})`,
       };
     default:

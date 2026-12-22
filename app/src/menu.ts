@@ -1,7 +1,7 @@
 import { confirmAction } from "./dialogs";
 import { api } from "./ipc";
 import { saveBeforeQuit } from "./notes/quit";
-import { setActiveProject } from "./project";
+import { openProject } from "./project";
 import { addProject } from "./sidebar/actions";
 import { banner, sidebar } from "./state";
 
@@ -9,7 +9,7 @@ import { banner, sidebar } from "./state";
 function showProject(n: number): void {
   const project = sidebar.value?.projects[n - 1];
   if (!project) return;
-  setActiveProject(project.slug);
+  openProject(project.slug);
 }
 
 async function stopAllAndQuit(): Promise<void> {

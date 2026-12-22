@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { applyPlatformClass, isMac, paletteShortcut } from "./platform";
+import { applyPlatformClass, findShortcut, isMac, paletteShortcut } from "./platform";
 
 test("isMac reads the user agent", () => {
   expect(isMac("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15")).toBe(true);
@@ -31,6 +31,13 @@ test("the other shortcut is Ctrl+Shift+K and leaves Ctrl+K to the shell", () => 
   expect(s.matches(new KeyboardEvent("keydown", { key: "K", ctrlKey: true, shiftKey: true, altKey: true }))).toBe(
     false,
   );
+});
+
+test("find is ⌘F, or Ctrl+Shift+F where Ctrl+F belongs to the shell", () => {
+  expect(findShortcut(true).label).toBe("⌘F");
+  expect(findShortcut(true).matches(new KeyboardEvent("keydown", { key: "f", metaKey: true }))).toBe(true);
+  expect(findShortcut(false).label).toBe("Ctrl+Shift+F");
+  expect(findShortcut(false).matches(new KeyboardEvent("keydown", { key: "f", ctrlKey: true }))).toBe(false);
 });
 
 test("the shortcut ignores key events that carry no key", () => {

@@ -6,8 +6,8 @@ vi.mock("./notes/quit", () => ({ saveBeforeQuit: vi.fn() }));
 vi.mock("./sidebar/actions", () => ({ addProject: vi.fn() }));
 
 import { confirmAction } from "./dialogs";
-import { api } from "./ipc";
 import type { ProjectSection, SidebarModel } from "./ipc";
+import { api } from "./ipc";
 import { handleMenu } from "./menu";
 import { saveBeforeQuit } from "./notes/quit";
 import { addProject } from "./sidebar/actions";

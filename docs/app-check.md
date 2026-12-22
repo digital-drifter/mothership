@@ -1,6 +1,6 @@
 # App check: the Mothership app on macOS and Windows
 
-This checks that the Mothership app works end to end with the session daemon. It takes about 30 minutes per platform. Steps 1 to 7 and 9 apply to both platforms; steps 8 and 10 are Windows only.
+This checks that the Mothership app works end to end with the session daemon. It takes about 30 minutes per platform. Steps 1 to 7, 9, 11 and 12 apply to both platforms; steps 8 and 10 are Windows only.
 
 ## Before you start
 
@@ -47,7 +47,7 @@ Expected: all three sessions are still running (`msctl -L app ls` after quitting
    - macOS: `trap '' INT; echo started; while true; do sleep 1; done`
    - Windows (PowerShell): `[Console]::TreatControlCAsInput = $true; echo started; while ($true) { Start-Sleep 1 }`
 
-   Press **Stop**. Expected: it keeps running for about 5 seconds, then is killed, and shows "Exited". Its last screen (`started`) stays visible.
+   Press **Stop**. Expected: it shows a "Stopping" spinner for about 5 seconds, then is killed, and shows "Exited". Its last screen (`started`) stays visible.
 4. Press **Restart** on it. Expected: it starts again with a clean process. Edit its command, press Restart again, and expected: the new command runs.
 
 ## 5. Folder missing
@@ -73,7 +73,7 @@ Expected: the Agents **+** menu now lists Codex and Custom… but not Claude Cod
 ## 8. Update over a running install (Windows only)
 
 1. Install the first build (`...-setup.exe`) and start a few sessions, including Claude Code.
-2. Build the second installer with a bumped version (change `version` in `app/src-tauri/tauri.conf.json`, for example to `0.1.1`), leave the app running (or quit it) and run that newer `...-setup.exe` over it. Check what the installer does: it should finish without asking you to close `msd`. Write down anything it asks or any file it says is in use.
+2. Build the second installer with a bumped version (change `version` in `app/src-tauri/tauri.conf.json`, for example to `1.0.1`), leave the app running (or quit it) and run that newer `...-setup.exe` over it. Check what the installer does: it should finish without asking you to close `msd`. Write down anything it asks or any file it says is in use.
 3. Open the new app. Expected: the sessions are still running, the app reconnects to them, and each screen is intact.
 
 Then repeat it with a second installer of the **same** version (rebuild without bumping, or reinstall the same file) while the app and its sessions are running. Expected: the install finishes, the app connects to the daemon that is already running, and the sessions are intact. The copy of `msd` that runs is kept as it is.
@@ -88,7 +88,9 @@ If the app instead shows an error screen saying your sessions are still running 
 
 ## 10. Ctrl+C in a terminal (Windows only)
 
-Run a long command in a terminal (for example `ping -t localhost`) and press **Ctrl+C**. Expected: the command is interrupted. The app must not copy or cut instead (there is no Edit menu on Windows).
+Run a long command in a terminal (for example `ping -t localhost`) and press **Ctrl+C**. Expected: the command is interrupted.
+
+Then select some output and press **Ctrl+C**. Expected: the text is copied, the selection goes, and nothing is interrupted. Press **Ctrl+V**. Expected: it is pasted at the prompt. **Ctrl+Shift+C** and **Ctrl+Shift+V** do the same.
 
 ## 11. Notes are saved when the app quits
 
@@ -96,9 +98,16 @@ Run a long command in a terminal (for example `ping -t localhost`) and press **C
 2. Quit straight away, within half a second of typing: **Cmd+Q** (macOS) or **File > Exit** (Windows). On Windows, repeat the check by closing the window instead.
 3. Open the app again and select the note. Expected: the line is there.
 
+## 12. Focus, find and window size
+
+1. Click a running terminal in the sidebar and type at once. Expected: the text goes to the terminal. The same after **+** next to Terminals.
+2. Press **Cmd+F** (macOS) or **Ctrl+Shift+F** (Windows) and search for something on screen. Expected: matches are highlighted and counted, Enter and Shift+Enter step through them, and Escape returns to the terminal.
+3. Give an agent a task of more than a few seconds and switch to another project. Expected: when it finishes, its project's tile gets a blue dot, which goes when you select the agent.
+4. Resize and move the window, quit and reopen. Expected: the same size and place, with the same session selected.
+
 ## What to send back
 
-1. A pass or fail for each step 1 to 11, and what you saw if it failed.
+1. A pass or fail for each step 1 to 12, and what you saw if it failed.
 2. Screenshots of any difference you noticed (steps 2 and 3 especially, before and after the quit).
 3. The most recent `msd.YYYY-MM-DD.log` from `~/Library/Application Support/Mothership/msd/app/` (macOS) or `%LOCALAPPDATA%\Mothership\msd\app\` (Windows). It may contain project paths, so check it before sharing.
 4. The output of `msctl -L app ls` after step 2.

@@ -5,12 +5,12 @@ vi.mock("./dialogs", () => ({ promptText: vi.fn(), confirmAction: vi.fn() }));
 vi.mock("./notes/drafts", () => ({ discard: vi.fn(), keepOnly: vi.fn() }));
 
 import * as dialogs from "./dialogs";
-import { api } from "./ipc";
 import type { Row } from "./ipc";
+import { api } from "./ipc";
 import { keepOnly } from "./notes/drafts";
 import { dropDraftsOfGoneNotes, followSelection } from "./selection";
 import { newNote } from "./sidebar/actions";
-import { focusNote, selected, sidebar } from "./state";
+import { focusRow, selected, sidebar } from "./state";
 
 const noteRow: Row = {
   id: "ms-p-note-1",
@@ -27,7 +27,7 @@ describe("followSelection", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     selected.value = null;
-    focusNote.value = null;
+    focusRow.value = null;
   });
 
   it("focuses a new note even when the sidebar already lists it", async () => {
@@ -48,7 +48,7 @@ describe("followSelection", () => {
     await newNote(section);
     expect(notes.show).toHaveBeenCalledWith({ id: noteRow.id, project: "p", name: "Ideas" });
     expect(notes.focus).toHaveBeenCalledTimes(1);
-    expect(focusNote.value).toBeNull();
+    expect(focusRow.value).toBeNull();
     expect(terminal.hide).toHaveBeenCalled();
   });
 });
@@ -60,7 +60,7 @@ describe("focusing the detail", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     selected.value = null;
-    focusNote.value = null;
+    focusRow.value = null;
     const section = {
       slug: "p",
       name: "P",

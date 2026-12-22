@@ -1,17 +1,22 @@
+import { effect } from "@preact/signals-core";
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { effect } from "@preact/signals-core";
 import { FitAddon } from "@xterm/addon-fit";
 import { Unicode11Addon } from "@xterm/addon-unicode11";
 import { WebLinksAddon } from "@xterm/addon-web-links";
 import { WebglAddon } from "@xterm/addon-webgl";
-import { Terminal } from "@xterm/xterm";
+import { type ITheme, Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
 import { confirmAction } from "../dialogs";
 import { whenFontsReady } from "../fonts";
 import { api, type Row } from "../ipc";
-import { banner, connection, sidebar } from "../state";
-import { decodeFrame, type RawMessage } from "./frames";
+import { isMac, isWindows } from "../platform";
+import { ownerOf, sectionOf } from "../project";
+import { banner, connection, findOpen, sidebar } from "../state";
+import { clipboardAction } from "./clipboard";
+import { mountFind } from "./find";
+import { decodeFrame, type Frame, type RawMessage } from "./frames";
+import { DARK_THEME, LIGHT_THEME } from "./theme";
 
 const RESIZE_DEBOUNCE_MS = 50;
 const FONT_WAIT_MS = 1500;
@@ -57,10 +62,8 @@ export interface TerminalView {
   dispose(): void;
 }
 
-function themeFor(dark: boolean): { background: string; foreground: string; cursor: string } {
-  return dark
-    ? { background: "#191817", foreground: "#ebe8e3", cursor: "#ebe8e3" }
-    : { background: "#fbfaf8", foreground: "#26231f", cursor: "#26231f" };
+function themeFor(dark: boolean): ITheme {
+  return dark ? DARK_THEME : LIGHT_THEME;
 }
 
 function button(label: string, onClick: () => void): HTMLButtonElement {
@@ -109,6 +112,8 @@ export function mountTerminal(root: HTMLElement): TerminalView {
     fontFamily: TERMINAL_FONT_FAMILY,
     fontSize: 13,
     theme: themeFor(dark?.matches ?? false),
+    // For programs that pick their own colours without knowing the background.
+    minimumContrastRatio: 4.5,
     linkHandler: {
       activate: (_event, uri) => {
         openHyperlink(uri).catch(reportError);
@@ -132,6 +137,7 @@ export function mountTerminal(root: HTMLElement): TerminalView {
   } catch {
     // The default renderer stays.
   }
+  const removeFind = mountFind(root, term, () => row !== null);
   const onThemeChange = (): void => {
     term.options.theme = themeFor(dark?.matches ?? false);
   };
@@ -159,6 +165,12 @@ export function mountTerminal(root: HTMLElement): TerminalView {
     return proposed ?? { cols: term.cols, rows: term.rows };
   }
 
+  /** A row whose project folder is missing can't be started. */
+  function folderMissing(target: Row): boolean {
+    const model = sidebar.peek();
+    return (model && sectionOf(model, ownerOf(model, target.id))?.folderMissing) ?? false;
+  }
+
   function renderOverlay(): void {
     const overlay = overlayFor({
       row,
@@ -181,19 +193,26 @@ export function mountTerminal(root: HTMLElement): TerminalView {
     }
     if (!row) return;
     const current = row;
+    const missing = folderMissing(current);
+    const starting = (text: string, onClick: () => void): HTMLButtonElement => {
+      const b = button(text, onClick);
+      b.disabled = missing;
+      if (missing) b.title = "The project's folder is missing";
+      return b;
+    };
     if (overlay.kind === "exited") {
       label.textContent = overlay.code === null ? "Exited" : `Exited (code ${overlay.code})`;
       if (current.kind === "command") {
-        buttons.push(button("Restart", () => run(api.restartSession(current.id))));
+        buttons.push(starting("Restart", () => run(api.restartSession(current.id))));
       } else {
         buttons.push(
-          button("Relaunch", () => run(api.restartSession(current.id))),
+          starting("Relaunch", () => run(api.restartSession(current.id))),
           button("Close", () => run(api.closeSession(current.id))),
         );
       }
     } else if (overlay.kind === "notStarted") {
       label.textContent = "Not started";
-      buttons.push(button("Start", () => run(startCommand(current))));
+      buttons.push(starting("Start", () => run(startCommand(current))));
     }
     bar.append(label, ...buttons);
   }
@@ -277,7 +296,7 @@ export function mountTerminal(root: HTMLElement): TerminalView {
   }
 
   function handleFrame(message: RawMessage): void {
-    let frame;
+    let frame: Frame;
     try {
       frame = decodeFrame(message);
     } catch (error) {
@@ -313,7 +332,18 @@ export function mountTerminal(root: HTMLElement): TerminalView {
   // Enter and Shift+Enter are both "\r" in the standard key encoding, so a program can't tell
   // them apart. Send Shift+Enter as ESC CR (the Alt+Enter encoding), which agent CLIs read as
   // "insert a newline".
+  const platform = { mac: isMac(navigator.userAgent), windows: isWindows(navigator.userAgent) };
   term.attachCustomKeyEventHandler((event: KeyboardEvent): boolean => {
+    const clipboard = clipboardAction(event, platform, term.hasSelection());
+    // Not handled here means the webview pastes, which xterm.js passes on to the program.
+    if (clipboard === "paste") return false;
+    if (clipboard === "copy") {
+      event.preventDefault();
+      if (term.hasSelection()) {
+        navigator.clipboard.writeText(term.getSelection()).then(() => term.clearSelection(), reportError);
+      }
+      return false;
+    }
     const shiftEnter = event.key === "Enter" && event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey;
     if (!shiftEnter) return true;
     if (event.type === "keydown") sendInput(new Uint8Array([0x1b, 0x0d]));
@@ -380,6 +410,7 @@ export function mountTerminal(root: HTMLElement): TerminalView {
   return {
     show(next: Row): void {
       const previous = row;
+      if (previous?.id !== next.id) findOpen.value = false;
       row = next;
       if (connectionDown) {
         // Nothing can attach until Reconnect succeeds; it reattaches this row.
@@ -404,6 +435,7 @@ export function mountTerminal(root: HTMLElement): TerminalView {
     },
     hide(): void {
       row = null;
+      findOpen.value = false;
       detachCurrent();
       renderOverlay();
     },
@@ -413,6 +445,7 @@ export function mountTerminal(root: HTMLElement): TerminalView {
     dispose(): void {
       disposed = true;
       stopWatching();
+      removeFind();
       observer.disconnect();
       clearTimeout(resizeTimer);
       dark?.removeEventListener?.("change", onThemeChange);

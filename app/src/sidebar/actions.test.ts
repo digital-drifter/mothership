@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 
 vi.mock("../ipc", () => ({
   api: {
+    getSidebar: vi.fn(),
     addProject: vi.fn(),
     renameProject: vi.fn(),
     changeProjectFolder: vi.fn(),
@@ -33,10 +34,10 @@ vi.mock("../dialogs", () => ({
 }));
 
 import * as dialogs from "../dialogs";
-import { api } from "../ipc";
 import type { ProjectSection, Row } from "../ipc";
+import { api } from "../ipc";
 import { discard } from "../notes/drafts";
-import { banner, focusNote, selected } from "../state";
+import { activeProject, banner, focusRow, selected, sidebar, stopping } from "../state";
 import * as actions from "./actions";
 
 const mocked = <T>(fn: T): ReturnType<typeof vi.fn> => fn as unknown as ReturnType<typeof vi.fn>;
@@ -71,7 +72,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   banner.value = null;
   selected.value = null;
-  focusNote.value = null;
+  focusRow.value = null;
 });
 
 describe("sidebar actions", () => {
@@ -145,6 +146,47 @@ describe("sidebar actions", () => {
     const detail = mocked(dialogs.confirmAction).mock.calls[0]?.[1];
     expect(String(detail ?? "")).not.toContain("still running");
     expect(api.deleteCommand).toHaveBeenCalled();
+  });
+
+  test("restart asks for a running agent or terminal, not for a command or an ended session", async () => {
+    mocked(dialogs.confirmAction).mockResolvedValue(false);
+    await actions.restartSession(row());
+    expect(api.restartSession).not.toHaveBeenCalled();
+    await actions.restartSession(row({ kind: "command" }));
+    await actions.restartSession(row({ state: { state: "exited", code: 1 } }));
+    expect(dialogs.confirmAction).toHaveBeenCalledTimes(1);
+    expect(api.restartSession).toHaveBeenCalledTimes(2);
+  });
+
+  test("a session is marked stopping until Stop is done, and stopped once", async () => {
+    let end: () => void = () => undefined;
+    mocked(api.stopSession).mockReturnValue(new Promise<void>((resolve) => (end = resolve)));
+    const first = actions.stopSession(row());
+    await actions.stopSession(row());
+    expect(api.stopSession).toHaveBeenCalledTimes(1);
+    expect(stopping.value.has("p-agent-1")).toBe(true);
+    end();
+    await first;
+    expect(stopping.value.size).toBe(0);
+    mocked(api.stopSession).mockRejectedValue("boom");
+    await actions.stopSession(row());
+    expect(stopping.value.size).toBe(0);
+    expect(banner.value?.text).toBe("boom");
+  });
+
+  test("a new project is shown, and a new command selected", async () => {
+    const added = row({ id: "p-cmd-web", kind: "command", commandSlug: "web", state: { state: "notStarted" } });
+    mocked(dialogs.pickFolder).mockResolvedValue("/p");
+    mocked(api.addProject).mockResolvedValue("p");
+    mocked(api.getSidebar).mockResolvedValue({ projects: [section({ commands: [added] })], other: [] });
+    await actions.addProject();
+    expect(activeProject.value).toBe("p");
+    selected.value = null;
+    mocked(dialogs.editCommand).mockResolvedValue({ name: "Web", run: "x", directory: "", autostart: false });
+    mocked(api.addCommand).mockResolvedValue("web");
+    await actions.newCommand(section());
+    expect(selected.value).toBe("p-cmd-web");
+    sidebar.value = null;
   });
 
   test("close asks only when running", async () => {
@@ -232,7 +274,7 @@ describe("sidebar actions", () => {
     expect(dialogs.promptText).toHaveBeenCalledWith({ title: "New Note", label: "Name", confirm: "Create" });
     expect(api.addNote).toHaveBeenCalledWith("p", "Ideas");
     expect(selected.value).toBe("ms-p-note-1");
-    expect(focusNote.value).toBe("ms-p-note-1");
+    expect(focusRow.value).toBe("ms-p-note-1");
   });
 
   test("new note does nothing when the prompt is cancelled", async () => {

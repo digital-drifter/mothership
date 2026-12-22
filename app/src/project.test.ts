@@ -12,8 +12,9 @@ import {
   setActiveProject,
   shortenHome,
   tileLabel,
+  tileLabels,
 } from "./project";
-import { activeProject, OTHER, selected, sidebar } from "./state";
+import { activeProject, focusRow, OTHER, selected, sidebar } from "./state";
 
 function row(id: string, over: Partial<Row> = {}): Row {
   return { id, kind: "agent", name: id, state: { state: "running" }, busy: false, commandSlug: null, ...over };
@@ -94,6 +95,14 @@ describe("project helpers", () => {
     expect(tileLabel("x")).toBe("x");
     expect(tileLabel("🛸 ship")).toBe("🛸s"); // code points, spaces skipped
     expect(tileLabel("   ")).toBe("?");
+  });
+  test("tileLabel uses the initials of a name with several words", () => {
+    expect(tileLabel("old-site")).toBe("os");
+    expect(tileLabel("my_big app")).toBe("mb");
+  });
+  test("tileLabels gives clashing projects different labels, in order", () => {
+    expect(tileLabels(["mothership", "mobile", "motor", "es"])).toEqual(["mo", "mb", "mt", "es"]);
+    expect(tileLabels(["a", "a"])).toEqual(["a", "a"]); // nothing else to try
   });
   test("shortenHome replaces the home folder with ~", () => {
     expect(shortenHome("/Users/b/code/es", "/Users/b")).toBe("~/code/es");
@@ -203,6 +212,39 @@ describe("followActiveProject", () => {
     expect(selected.value).toBe("a1");
     stop();
   });
+  test("the last selection is restored once it is listed, which can be after the first model", () => {
+    localStorage.setItem("activeProject", "b");
+    localStorage.setItem("lastRows", JSON.stringify({ b: "b-agent" }));
+    const stop = followActiveProject();
+    sidebar.value = model([project("a"), project("b", { commands: [row("b-cmd", { kind: "command" })] })]);
+    expect(selected.value).toBeNull();
+    sidebar.value = model([project("a"), project("b", { agents: [row("b-agent")] })]);
+    expect(selected.value).toBe("b-agent");
+    expect(focusRow.value).toBe("b-agent");
+    stop();
+  });
+
+  test("a selection made before the restore wins", () => {
+    localStorage.setItem("lastRows", JSON.stringify({ a: "a-agent" }));
+    const stop = followActiveProject();
+    sidebar.value = model([project("a", { commands: [row("a-cmd", { kind: "command" })] })]);
+    selected.value = "a-cmd";
+    sidebar.value = model([project("a", { agents: [row("a-agent")], commands: [row("a-cmd", { kind: "command" })] })]);
+    expect(selected.value).toBe("a-cmd");
+    stop();
+  });
+
+  test("a row selected before it is listed is still remembered for its project", () => {
+    const stop = followActiveProject();
+    sidebar.value = model([project("a", { agents: [row("a1")] }), project("b")]);
+    selected.value = "a2";
+    sidebar.value = model([project("a", { agents: [row("a1"), row("a2")] }), project("b")]);
+    setActiveProject("b");
+    setActiveProject("a");
+    expect(selected.value).toBe("a2");
+    stop();
+  });
+
   test("stopping ends the following", () => {
     sidebar.value = model([project("a", { agents: [row("a1")] }), project("b", { agents: [row("b1")] })]);
     const stop = followActiveProject();

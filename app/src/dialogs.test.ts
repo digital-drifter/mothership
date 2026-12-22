@@ -49,6 +49,17 @@ test("editCommand returns trimmed values on Save and removes the dialog", async 
   expect(document.querySelector("dialog")).toBeNull();
 });
 
+test("closing a dialog gives the focus back", async () => {
+  const opener = document.createElement("button");
+  document.body.append(opener);
+  opener.focus();
+  const result = promptText({ title: "T", label: "Name", confirm: "OK" });
+  expect(document.activeElement).toBe(field("Name"));
+  button("Cancel").click();
+  await result;
+  expect(document.activeElement).toBe(opener);
+});
+
 test("editCommand prefills from the initial command", async () => {
   const result = editCommand({ slug: "a", name: "A", run: "ls", autostart: true, directory: "sub" });
   expect(field("Name").value).toBe("A");

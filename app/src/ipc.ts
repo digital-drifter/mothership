@@ -12,6 +12,10 @@ export interface Row {
   state: RowState;
   busy: boolean;
   commandSlug: string | null;
+  /** Set only by the UI (see marks.ts): Stop was pressed and the process has not ended yet. */
+  stopping?: boolean;
+  /** Set only by the UI (see marks.ts): the agent went quiet while the user was elsewhere. */
+  attention?: boolean;
 }
 
 export interface ProjectSection {

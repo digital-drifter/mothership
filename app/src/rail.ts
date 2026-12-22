@@ -1,13 +1,15 @@
 import { effect } from "@preact/signals-core";
-import { sectionOf, setActiveProject, tileLabel } from "./project";
-import { activeProject, banner, OTHER, sidebar } from "./state";
-import { addProject, runProjectAction, runningSessionCount } from "./sidebar/actions";
+import { openProject, rowsOf, sectionOf, tileLabels } from "./project";
+import { addProject, runningSessionCount, runProjectAction } from "./sidebar/actions";
 import { popup, projectMenu } from "./sidebar/menus";
 import { reconcileRows } from "./sidebar/render";
+import { activeProject, attention, banner, OTHER, sidebar } from "./state";
 
 interface TileInfo {
   id: string;
   name: string;
+  label: string;
+  waiting: boolean;
   running: boolean;
   folderMissing: boolean;
 }
@@ -45,14 +47,21 @@ function makeTile(): HTMLElement {
 }
 
 function updateTile(el: HTMLElement, info: TileInfo): void {
-  const status = info.folderMissing ? "folder missing" : info.running ? "running" : "";
+  const status = info.folderMissing
+    ? "folder missing"
+    : info.waiting
+      ? "waiting for you"
+      : info.running
+        ? "running"
+        : "";
   const name = status ? `${info.name}, ${status}` : info.name;
   el.setAttribute("aria-label", name);
-  el.title = info.name;
+  el.title = name;
   const label = el.querySelector(".rail-label");
-  if (label) label.textContent = tileLabel(info.name);
-  el.querySelector(".rail-dot, .rail-warning")?.remove();
+  if (label) label.textContent = info.label;
+  el.querySelector(".rail-dot, .rail-waiting, .rail-warning")?.remove();
   if (info.folderMissing) el.append(mark("rail-warning"));
+  else if (info.waiting) el.append(mark("rail-waiting"));
   else if (info.running) el.append(mark("rail-dot"));
 }
 
@@ -73,9 +82,13 @@ export function mountRail(root: HTMLElement): void {
 
   effect(() => {
     const model = sidebar.value;
-    const infos: TileInfo[] = (model?.projects ?? []).map((p) => ({
+    const waiting = attention.value;
+    const labels = tileLabels((model?.projects ?? []).map((p) => p.name));
+    const infos: TileInfo[] = (model?.projects ?? []).map((p, index) => ({
       id: p.slug,
       name: p.name,
+      label: labels[index] ?? "?",
+      waiting: rowsOf(p).some((r) => waiting.has(r.id)),
       running: runningSessionCount(p) > 0,
       folderMissing: p.folderMissing,
     }));
@@ -102,8 +115,8 @@ export function mountRail(root: HTMLElement): void {
   root.addEventListener("click", (event) => {
     const target = (event.target as HTMLElement).closest<HTMLElement>("button");
     if (!target || !root.contains(target)) return;
-    if (target.classList.contains("rail-other")) setActiveProject(OTHER);
-    else if (target.classList.contains("rail-tile") && target.dataset.id) setActiveProject(target.dataset.id);
+    if (target.classList.contains("rail-other")) openProject(OTHER);
+    else if (target.classList.contains("rail-tile") && target.dataset.id) openProject(target.dataset.id);
   });
 
   let lastKeyboardMenu: { item: HTMLElement; at: number } | null = null;

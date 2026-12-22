@@ -1,10 +1,11 @@
 import { effect } from "@preact/signals-core";
 import type { ProjectSection, Row } from "./ipc";
-import { sectionOf } from "./project";
-import { reconcileRows } from "./sidebar/render";
+import { markSection } from "./marks";
+import { openRow, sectionOf } from "./project";
 import { startCommand, stopSession } from "./sidebar/actions";
-import { setStatus, statusMark, statusOf } from "./status";
-import { activeProject, deckOpen, selected, sidebar } from "./state";
+import { reconcileRows } from "./sidebar/render";
+import { activeProject, deckOpen, sidebar } from "./state";
+import { setStatus, statusMark } from "./status";
 
 const STORAGE_KEY = "deckOpen";
 
@@ -71,7 +72,7 @@ export function mountDeck(root: HTMLElement): void {
   root.replaceChildren(top, runningList, idleLabel, idleList, empty);
 
   const select = (id: string | undefined): void => {
-    if (id) selected.value = id;
+    if (id) openRow(id);
   };
 
   function makeCard(r: Row): HTMLElement {
@@ -92,27 +93,27 @@ export function mountDeck(root: HTMLElement): void {
   function updateCard(card: HTMLElement, r: Row): void {
     setStatus(card.querySelector<HTMLElement>(".status")!, r);
     setText(card.querySelector<HTMLElement>(".deck-card-name")!, r.name);
-    card.querySelector(".deck-card-stop")!.setAttribute("aria-label", `Stop ${r.name}`);
+    const stop = card.querySelector<HTMLButtonElement>(".deck-card-stop")!;
+    stop.setAttribute("aria-label", `${r.stopping ? "Stopping" : "Stop"} ${r.name}`);
+    stop.disabled = r.stopping === true;
   }
 
   function makeIdle(r: Row): HTMLElement {
     const item = el("div", "deck-item");
     const name = button("deck-card-name", r.name);
     name.addEventListener("click", () => select(item.dataset.id));
-    const detail = el("span", "deck-detail");
     const run = button("deck-run", "Run");
     run.addEventListener("click", () => {
       const row = rowById(item.dataset.id);
       if (section && row) void startCommand(section, row);
     });
-    item.append(statusMark(r), name, detail, run);
+    item.append(statusMark(r), name, run);
     return item;
   }
 
   function updateIdle(item: HTMLElement, r: Row): void {
     setStatus(item.querySelector<HTMLElement>(".status")!, r);
     setText(item.querySelector<HTMLElement>(".deck-card-name")!, r.name);
-    setText(item.querySelector<HTMLElement>(".deck-detail")!, r.state.state === "exited" ? statusOf(r).label : "");
     item.querySelector(".deck-run")!.setAttribute("aria-label", `Run ${r.name}`);
   }
 
@@ -135,7 +136,8 @@ export function mountDeck(root: HTMLElement): void {
   // A restored open state is not a toggle: only a later change moves the focus.
   let wasOpen = deckOpen.peek();
   effect(() => {
-    section = sectionOf(sidebar.value, activeProject.value);
+    const found = sectionOf(sidebar.value, activeProject.value);
+    section = found && markSection(found);
     const open = deckOpen.value;
     const toggled = open !== wasOpen;
     wasOpen = open;

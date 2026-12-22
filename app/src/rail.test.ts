@@ -14,10 +14,11 @@ vi.mock("./sidebar/actions", async (importOriginal) => ({
   addProject: mocks.addProject,
   runProjectAction: mocks.runProjectAction,
 }));
+
 import type { ProjectSection, Row, SidebarModel } from "./ipc";
 import { mountRail } from "./rail";
-import { activeProject, banner, OTHER, selected, sidebar } from "./state";
 import { projectMenu } from "./sidebar/menus";
+import { activeProject, banner, OTHER, selected, sidebar } from "./state";
 
 function row(id: string, over: Partial<Row> = {}): Row {
   return { id, kind: "agent", name: id, state: { state: "running" }, busy: false, commandSlug: null, ...over };

@@ -1,9 +1,11 @@
 import { effect } from "@preact/signals-core";
 import { homeDir } from "@tauri-apps/api/path";
+import type Sortable from "sortablejs";
 import { api, type ItemKind, type ProjectSection, type Row, type SidebarModel } from "../ipc";
+import { markRow, markSection } from "../marks";
 import { unsaved } from "../notes/drafts";
 import { isMac } from "../platform";
-import { allRows, resolveActive, sectionOf, shortenHome } from "../project";
+import { allRows, openRow, resolveActive, sectionOf, shortenHome } from "../project";
 import { activeProject, banner, OTHER, selected, sidebar } from "../state";
 import { setStatus, statusMark, statusOf } from "../status";
 import {
@@ -19,7 +21,6 @@ import {
   startCommand,
   stopSession,
 } from "./actions";
-import type Sortable from "sortablejs";
 import { applyOverride, isDragging, makeSortable } from "./drag";
 import { agentPlusMenu, commandMenu, type MenuEntry, noteMenu, popup, sessionMenu } from "./menus";
 import { attachTreeKeys, syncTabindex } from "./tree-keys";
@@ -130,12 +131,13 @@ function updateRow(li: HTMLElement, row: Row): void {
   }
   if (!status) return;
   setStatus(status, row);
-  detail.textContent = row.state.state === "exited" && !row.busy ? statusOf(row).label : "";
+  // Agents and commands show their exit only on the status mark, which leaves room for the name.
+  detail.textContent = row.kind === "terminal" && row.state.state === "exited" ? statusOf(row).label : "";
   const action = li.querySelector<HTMLButtonElement>(".row-action");
   if (action) {
     const running = row.state.state === "running";
-    const verb = running ? "Stop" : "Start";
-    action.dataset.action = running ? "stop" : "start";
+    const verb = row.stopping ? "Stopping" : running ? "Stop" : "Start";
+    action.dataset.action = row.stopping ? "stopping" : running ? "stop" : "start";
     action.setAttribute("aria-label", `${verb} ${row.name}`);
     action.title = `${verb} ${row.name}`;
     action.textContent = running ? "■" : "▶";
@@ -213,11 +215,13 @@ function updateProject(node: HTMLElement, project: ProjectSection): void {
     if (settled) overrides.delete(key);
     reconcileRows(list, rows, makeRow, updateRow);
   }
-  // A project whose folder is missing can't start sessions.
+  // A project whose folder is missing can't start sessions, and a session is stopped only once.
   for (const button of node.querySelectorAll<HTMLButtonElement>(".group-add, .row-action")) {
     const disabled =
-      project.folderMissing &&
-      ((button.classList.contains("group-add") && button.dataset.kind !== "note") || button.dataset.action === "start");
+      button.dataset.action === "stopping" ||
+      (project.folderMissing &&
+        ((button.classList.contains("group-add") && button.dataset.kind !== "note") ||
+          button.dataset.action === "start"));
     if (button.disabled !== disabled) button.disabled = disabled;
   }
 }
@@ -349,10 +353,11 @@ export function mountSidebar(root: HTMLElement, mac: boolean = isMac(navigator.u
     const model = sidebar.peek();
     dropGone(model);
     const shown = model ? resolveActive(model, activeProject.peek()) : null;
-    const project = sectionOf(model, shown);
+    const section = sectionOf(model, shown);
+    const project = section && markSection(section);
     let content: HTMLElement | null = null;
     if (model && shown === OTHER) {
-      reconcileRows(otherList, model.other, (r) => makeRow(r, false), updateRow);
+      reconcileRows(otherList, model.other.map(markRow), (r) => makeRow(r, false), updateRow);
       content = otherBox;
       renderHead("Other sessions", null);
     } else if (project) {
@@ -465,7 +470,7 @@ export function mountSidebar(root: HTMLElement, mac: boolean = isMac(navigator.u
       return void (action.dataset.action === "stop" ? stopSession(row) : startCommand(section, row));
     }
     const main = target.closest<HTMLElement>(".row");
-    if (main?.parentElement?.dataset.id) selected.value = main.parentElement.dataset.id;
+    if (main?.parentElement?.dataset.id) openRow(main.parentElement.dataset.id);
   });
 
   tree.addEventListener("contextmenu", (event) => {

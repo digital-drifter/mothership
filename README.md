@@ -210,9 +210,12 @@ The Mothership app is a desktop command center built on `msd`: Tauri 2, with a T
 
 **What v1 does**
 
-- A sidebar with one section per project, each with **Agents**, **Commands** and **Terminals**, status dots, a working spinner on agents, drag to reorder and right-click menus.
+- A rail with a tile per project, and a sidebar for the one you're in: its **Agents**, **Commands**, **Terminals** and **Notes**, with status dots, a working spinner on agents, drag to reorder and right-click menus. A red dot means a program failed.
+- A blue dot on an agent, and on its project's tile, when it goes quiet after working while you were looking elsewhere: it is probably waiting for you.
+- An action palette (**⌘K**, or **Ctrl+Shift+K** on Windows) to run, stop, create, rename and jump to anything, a **Processes** panel for the project's commands, and find in the terminal (**⌘F**, or **Ctrl+Shift+F**).
 - Agents (Claude Code, Codex, Gemini CLI and more; tick which ones show in the **+** menu in Settings), commands with Stop (Ctrl-C, then kill after 5 s), Restart and **Start automatically**, and plain terminals. A project's folder being missing is shown, and its sessions can't be started.
 - Every session runs in `msd`, so quitting the app leaves them all running and reopening it shows each screen as it was, even Claude Code's full-screen UI. **Stop All and Quit** ends them all first.
+- It opens where you left it: the same window size, project and session.
 - Notes: plain-text notes, as many as you like per project, in the sidebar next to its sessions. They save by themselves a moment after you stop typing, and again before the app closes or quits. Notes are saved when you quit from the menu or with Cmd+Q; a Dock quit or logout may lose text typed in the last half second.
 - On macOS, the first launch imports the projects from the Swift app (see below).
 
@@ -221,7 +224,10 @@ The Mothership app is a desktop command center built on `msd`: Tauri 2, with a T
 ```sh
 cd app && npm ci && npm run app:build   # bundles are in app/src-tauri/target/release/bundle/
 cd app && npm run app:dev               # a dev build, kept apart from the installed app
+cd app && npm run check                 # every check CI runs, for the daemon and the app
 ```
+
+You need Node 22 and Rust; see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 `app:build` makes a `.app` and a `.dmg` on macOS, and an NSIS `-setup.exe` on Windows. The dev build uses its own daemon instance and settings, so it never touches your daily one.
 
@@ -238,6 +244,8 @@ cd app && npm run app:dev               # a dev build, kept apart from the insta
 |---|---|
 | macOS | `~/Library/Application Support/app.mothership.desktop/projects.json` |
 | Windows | `%APPDATA%\app.mothership.desktop\projects.json` |
+| Logs, macOS | `~/Library/Logs/app.mothership.desktop/` |
+| Logs, Windows | `%LOCALAPPDATA%\app.mothership.desktop\logs\` |
 | Notes, macOS | `~/Library/Application Support/app.mothership.desktop/notes/` |
 | Notes, Windows | `%APPDATA%\app.mothership.desktop\notes\` |
 
@@ -265,7 +273,7 @@ The daemon refuses to start if its folder has the wrong owner or permissions. `m
 
 ## Testing
 
-**183 tests**, run in CI on macOS, Windows and Linux (`fmt`, `clippy -D warnings` and the tests).
+CI runs the daemon's tests on macOS, Windows and Linux, and the app's on macOS and Windows, with `fmt`, `clippy -D warnings` and Biome. `cd app && npm run check` runs the same checks locally.
 
 - **Seed round trip:** feed bytes into emulator A, seed a fresh emulator B from A's seed, and require identical snapshots: every cell's character, colours, attributes, hyperlink and wrap flag, plus cursor, modes and title. Then feed both a short continuation and compare again, which catches state that only shows later, such as a pending wrap or the pen.
 - **Property tests** (proptest): random streams of text, wide characters, emoji, SGR, cursor moves, scrolling, alternate screen and hyperlinks, at random sizes (20–120 × 5–50), cut at random points.
@@ -279,7 +287,7 @@ PROPTEST_CASES=5000 cargo test -p msd --test seed_roundtrip property   # dig dee
 
 ## Status
 
-**v0.1.0 is a spike**: it proves that the daemon can replace tmux on both platforms before the Tauri app is built on it.
+The daemon began as the `v0.1.0` spike, to prove it can replace tmux on both platforms before the app was built on it:
 
 | Check with a real Claude Code session | Windows 11 (conhost) | macOS (Terminal.app) |
 |---|:---:|:---:|

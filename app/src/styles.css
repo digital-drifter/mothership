@@ -72,6 +72,16 @@
   font: inherit;
 }
 
+.dialog-line {
+  display: flex;
+  gap: 8px;
+}
+
+.dialog-line input {
+  flex: 1;
+  min-width: 0;
+}
+
 .dialog-check {
   display: block;
   margin-bottom: 6px;
@@ -90,6 +100,7 @@
 }
 
 .dialog-buttons button,
+.dialog-line button,
 .term-bar button,
 .term-mismatch button {
   height: 28px;
@@ -103,8 +114,19 @@
   cursor: pointer;
 }
 
+.dialog-line button {
+  height: 30px;
+}
+
+.term-bar button:disabled,
+.dialog-buttons button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 .dialog-buttons button:hover,
-.term-bar button:hover,
+.dialog-line button:hover,
+.term-bar button:hover:not(:disabled),
 .term-mismatch button:hover {
   background: var(--hover);
 }
@@ -250,6 +272,7 @@
 }
 
 .term-root {
+  position: relative;
   /* xterm.js gives its layers a z-index; keep them inside the terminal so they can't end up
      above the note editor and take its clicks. */
   isolation: isolate;
@@ -262,6 +285,55 @@
   flex: 1;
   min-height: 0;
   padding: 8px 14px;
+}
+
+.term-find {
+  position: absolute;
+  top: 10px;
+  right: 14px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 6px 5px 10px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--bg);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 14%);
+}
+
+.term-find[hidden] {
+  display: none;
+}
+
+.term-find input {
+  width: 170px;
+  padding: 2px 4px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.term-find-count {
+  min-width: 62px;
+  font-size: 11.5px;
+  text-align: right;
+  color: var(--muted);
+}
+
+.term-find button {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.term-find button:hover {
+  background: var(--hover);
 }
 
 .term-bar {
@@ -384,6 +456,7 @@
 }
 
 .rail-dot,
+.rail-waiting,
 .rail-warning {
   position: absolute;
   top: -3px;
@@ -397,6 +470,10 @@
 
 .rail-dot {
   background: var(--green);
+}
+
+.rail-waiting {
+  background: var(--attention);
 }
 
 .rail-warning {
@@ -489,6 +566,7 @@
   position: relative;
   flex: 1;
   min-height: 0;
+  container-type: inline-size;
   /* Clips the parked deck so it neither scrolls the window nor shows its shadow. */
   overflow: hidden;
 }
@@ -509,6 +587,17 @@
   box-shadow: -16px 0 40px rgb(0 0 0 / 8%);
   transform: translateX(105%);
   transition: transform 0.22s ease;
+}
+
+/* With room for both, the terminal makes way for the deck; in a small window the deck covers it. */
+@container (min-width: 760px) {
+  #detail:has(+ #deck.open) {
+    margin-right: 348px;
+  }
+
+  #deck {
+    box-shadow: none;
+  }
 }
 
 #deck.open {
@@ -624,9 +713,9 @@
   cursor: pointer;
 }
 
-.deck-detail {
-  font-size: 11.5px;
-  color: var(--muted);
+.deck-card-stop:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 
 .deck-run {
@@ -981,6 +1070,16 @@
 
 .dot.exited {
   background: var(--muted);
+}
+
+.dot.failed {
+  background: var(--red);
+}
+
+/* A ring as well as a colour, so it does not rely on telling blue from green. */
+.dot.attention {
+  background: var(--attention);
+  outline: 2px solid color-mix(in srgb, var(--attention) 35%, transparent);
 }
 
 .spinner {

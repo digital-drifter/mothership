@@ -35,8 +35,8 @@ function fieldRow(spec: FieldSpec): { row: HTMLLabelElement; input: HTMLInputEle
   input.setAttribute("aria-label", spec.label);
   input.value = spec.value ?? "";
   if (spec.placeholder) input.placeholder = spec.placeholder;
-  row.append(caption, input);
-  if (spec.folder) {
+  if (!spec.folder) row.append(caption, input);
+  else {
     const choose = document.createElement("button");
     choose.type = "button";
     choose.textContent = "Choose…";
@@ -48,7 +48,10 @@ function fieldRow(spec: FieldSpec): { row: HTMLLabelElement; input: HTMLInputEle
         }
       });
     });
-    row.append(choose);
+    const line = document.createElement("span");
+    line.className = "dialog-line";
+    line.append(input, choose);
+    row.append(caption, line);
   }
   return { row, input };
 }
@@ -63,6 +66,7 @@ function showForm<T>(
   build: (form: HTMLFormElement) => { required: HTMLInputElement[]; read: () => T },
 ): Promise<T | null> {
   return new Promise((resolve) => {
+    const opener = document.activeElement;
     const dialog = document.createElement("dialog");
     dialog.className = "app-dialog";
     const form = document.createElement("form");
@@ -88,7 +92,9 @@ function showForm<T>(
     const finish = (value: T | null): void => {
       if (done) return;
       done = true;
+      dialog.close();
       dialog.remove();
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
       resolve(value);
     };
     const refresh = (): void => {
@@ -167,7 +173,7 @@ export function editCommand(initial?: CommandConfig): Promise<CommandForm | null
 export function customAgent(): Promise<{ name: string; run: string } | null> {
   return showForm("Custom agent", "Save", (form) => {
     const name = fieldRow({ label: "Name", required: true });
-    const run = fieldRow({ label: "Command", placeholder: "npm run dev", required: true });
+    const run = fieldRow({ label: "Command", placeholder: "claude --continue", required: true });
     form.append(name.row, run.row);
     return {
       required: [name.input, run.input],
