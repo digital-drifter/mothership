@@ -1,0 +1,5 @@
+# LF everywhere, also in a Windows checkout: Biome checks line endings.
+* text=auto eol=lf
+
+# Recorded terminal output, compared byte for byte.
+*.bin binary
