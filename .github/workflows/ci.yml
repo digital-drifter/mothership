@@ -21,7 +21,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest, ubuntu-latest]
+        # On macOS the app job runs these checks: Mac runners are scarce, so CI asks for one.
+        os: [windows-latest, ubuntu-latest]
     steps:
       - uses: actions/checkout@v5
       - name: Install the pinned toolchain
@@ -76,3 +77,14 @@ jobs:
       - name: Rust tests
         working-directory: app/src-tauri
         run: cargo test
+      # The same as the check job. Run even if a step above failed, so one failure doesn't hide
+      # another.
+      - name: Daemon formatting (macOS)
+        if: ${{ !cancelled() && runner.os == 'macOS' }}
+        run: cargo fmt --check
+      - name: Daemon clippy (macOS)
+        if: ${{ !cancelled() && runner.os == 'macOS' }}
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Daemon tests (macOS)
+        if: ${{ !cancelled() && runner.os == 'macOS' }}
+        run: cargo test --workspace
